@@ -65,16 +65,7 @@ const Diagnose = (() => {
    *  @param fil   {brand, type, temp, maxvol, flow, k, dry} from the form (all optional) */
   function context(item, geo, fil = {}) {
     const p = item.project, eff = item.effective;
-    const raw = (k) => {
-      const e = eff[k];
-      if (!e) return undefined;
-      // Filament arrays with several values per slot (e.g. standard / high-flow nozzle) are joined by the parser.
-      const a = p.global?.[k];
-      if (e.src === "g" && SettingsMeta.isFilamentKey(k) && Array.isArray(a) && a.length > p.nFil && a.length % p.nFil === 0) {
-        return String(a[(item.filIdx || 0) * (a.length / p.nFil)]);
-      }
-      return e.value;
-    };
+    const raw = (k) => eff[k]?.value;
     const s = (k) => { const v = raw(k); return v == null ? "" : String(v).split(",")[0].trim(); };
     const has = (k) => raw(k) !== undefined && raw(k) !== "" && String(raw(k)).toLowerCase() !== "nil";
     const src = (k) => eff[k]?.src || null;

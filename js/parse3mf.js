@@ -37,14 +37,38 @@ const Parse3MF = (() => {
     return 1;
   }
 
+  /** Index of a filament slot's value in a per-filament array of length `len`, or -1.
+   *  Newer Bambu Studio files keep several values per filament, one per extruder variant
+   *  (e.g. "Direct Drive Standard" / "Direct Drive High Flow"): filament_self_index and
+   *  filament_extruder_variant say which entry belongs to which filament and variant. */
+  function filSlotIndexer(global, nFil) {
+    const list = (k) => [].concat(global[k] ?? []);
+    const self = list("filament_self_index"), variant = list("filament_extruder_variant");
+    const fmap = list("filament_map"), etype = list("extruder_type"), vol = list("nozzle_volume_type");
+    return (fi, len) => {
+      if (len === nFil) return Math.min(fi, len - 1);
+      if (len > nFil && len === self.length && len === variant.length) {
+        const ext = parseInt(fmap[fi], 10) || 1;
+        const want = etype[ext - 1] && vol[ext - 1] ? `${etype[ext - 1]} ${vol[ext - 1]}` : null;
+        const own = self.map((x, i) => (parseInt(x, 10) === fi + 1 ? i : -1)).filter((i) => i >= 0);
+        const hit = own.find((i) => variant[i] === want);
+        if (hit !== undefined) return hit;
+        if (own.length) return own[0];
+      }
+      if (len > nFil && len % nFil === 0) return fi * (len / nFil);
+      return -1;
+    };
+  }
+
   /** Global settings -> flat values for a given filament slot (0-based). */
-  function flatten(global, nFil, filIdx) {
+  function flatten(global, nFil, filIdx, slotOf = filSlotIndexer(global, nFil)) {
     const out = {};
     for (const [k, v] of Object.entries(global)) {
       let val = v;
       if (Array.isArray(v)) {
+        const si = v.length > 1 && SettingsMeta.isFilamentKey(k) ? slotOf(filIdx, v.length) : -1;
         if (v.length === 1) val = v[0];
-        else if (SettingsMeta.isFilamentKey(k) && v.length === nFil) val = v[Math.min(filIdx, v.length - 1)];
+        else if (si >= 0) val = v[si];
         else val = v.join(", ");
       }
       out[k] = { value: val == null ? "" : String(val), src: "g" };
@@ -89,8 +113,9 @@ const Parse3MF = (() => {
     }
 
     // source: {zip, projectSettings, modelSettings} — only for Bambu/Orca files, enables writing a modified 3MF
-    const p = { id, fileName, slicer, global, nFil, userModified, plates: [], objects: [], items: [], source: source || null };
-    const baseEff = (fi) => flatten(global, nFil, fi);
+    const filSlot = filSlotIndexer(global, nFil);
+    const p = { id, fileName, slicer, global, nFil, filSlot, userModified, plates: [], objects: [], items: [], source: source || null };
+    const baseEff = (fi) => flatten(global, nFil, fi, filSlot);
     const uid = (s) => `${id}:${s}`;
 
     p.items.push({ uid: uid("g"), kind: "global", label: "", plateId: null, filIdx: 0, effective: addDerived(baseEff(0)), notes: [] });

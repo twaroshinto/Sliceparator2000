@@ -37,10 +37,14 @@ const Transfer = (() => {
     return { entries: out, skipped };
   }
 
-  function setGlobal(g, e) {
+  function setGlobal(g, e, p) {
     const cur = g[e.key];
     if (Array.isArray(cur)) {
-      if (e.fil && cur.length > 1) { cur[Math.min(e.filIdx, cur.length - 1)] = e.value; return; }
+      if (e.fil && cur.length > 1) {
+        // one entry per filament slot (and extruder variant): change only the target slot's active entry
+        const i = p?.filSlot ? p.filSlot(e.filIdx, cur.length) : Math.min(e.filIdx, cur.length - 1);
+        if (i >= 0) { cur[i] = e.value; return; }
+      }
       const parts = e.value.split(", ");
       g[e.key] = parts.length === cur.length && cur.length > 1 ? parts : cur.map(() => e.value);
       if (!cur.length) g[e.key] = [e.value];
@@ -85,15 +89,15 @@ const Transfer = (() => {
     const objEl = (id) => root && kids(root, "object").find((o) => o.getAttribute("id") === String(id));
 
     for (const e of entries) {
-      if (e.level === "g" || !root) { setGlobal(g, e); markModified(g, e, p.nFil); continue; }
-      if (e.level === "p") { const el = plateEl(dst.plateId); if (el) setMeta(doc, el, e.key, e.value); else setGlobal(g, e); continue; }
+      if (e.level === "g" || !root) { setGlobal(g, e, p); markModified(g, e, p.nFil); continue; }
+      if (e.level === "p") { const el = plateEl(dst.plateId); if (el) setMeta(doc, el, e.key, e.value); else setGlobal(g, e, p); continue; }
       if (e.level === "objs") {
         const pl = p.plates.find((x) => x.id === dst.plateId);
         for (const oid of pl?.objectIds || []) { const el = objEl(oid); if (el) setMeta(doc, el, e.key, e.value); }
         continue;
       }
       const o = objEl(dst.objId);
-      if (!o) { setGlobal(g, e); continue; }
+      if (!o) { setGlobal(g, e, p); continue; }
       if (e.level === "o") { setMeta(doc, o, e.key, e.value); continue; }
       const part = kids(o, "part").find((x) => x.getAttribute("id") === String(dst.partId));
       setMeta(doc, part || o, e.key, e.value);
