@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slicer Diff — porównanie ustawień 3MF</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Slicer Diff <span class="sub">porównanie ustawień slicera z plików 3MF</span></h1>
+    <p class="lead">Wrzuć projekty 3MF z Bambu Studio / OrcaSlicer (PrusaSlicer podstawowo), wybierz dwa elementy —
+      projekt, płytę, obiekt lub modyfikator — i zobacz, czym różnią się ich <b>efektywne</b> ustawienia
+      (globalne + nadpisania płyty, obiektu i części). Pliki są czytane wyłącznie w Twojej przeglądarce.</p>
+  </header>
+
+  <main>
+    <section id="drop" class="card drop" tabindex="0">
+      <input id="file" type="file" accept=".3mf" multiple hidden>
+      <div><b>Upuść tutaj pliki .3mf</b> albo <button id="pick" type="button">wybierz pliki</button>
+        <button id="demo" type="button" class="ghost">załaduj przykład</button></div>
+      <div class="muted small">Wskazówka: w Bambu Studio zapisz <i>Plik → Zapisz projekt</i> — eksport samej geometrii nie zawiera ustawień.</div>
+      <div id="errors"></div>
+    </section>
+
+    <section id="projects" class="projects"></section>
+
+    <nav class="tabs" id="tabs" hidden>
+      <button data-tab="compare" class="active" type="button">Porównanie A ↔ B</button>
+      <button data-tab="group" type="button">Analiza: dobre vs złe wydruki</button>
+    </nav>
+
+    <section id="tab-compare" class="tab" hidden>
+      <div class="pickers">
+        <div class="card picker" data-side="A">
+          <div class="side">A</div>
+          <select></select>
+          <div class="tagger"></div>
+          <ul class="notes"></ul>
+        </div>
+        <div class="card picker" data-side="B">
+          <div class="side">B</div>
+          <select></select>
+          <div class="tagger"></div>
+          <ul class="notes"></ul>
+        </div>
+      </div>
+
+      <div id="suspects"></div>
+
+      <div class="card">
+        <div class="filters">
+          <label><input type="checkbox" id="onlyDiff" checked> tylko różnice</label>
+          <label><input type="checkbox" id="hideMeta" checked> ukryj metadane i G-code</label>
+          <label><input type="checkbox" id="onlyImportant"> tylko istotne (wpływ ●●+)</label>
+          <select id="cat"><option value="">wszystkie kategorie</option></select>
+          <input id="search" type="search" placeholder="szukaj ustawienia…">
+          <span class="spacer"></span>
+          <button id="csv" type="button" class="ghost">CSV</button>
+          <button id="md" type="button" class="ghost">kopiuj Markdown</button>
+        </div>
+        <div id="summary" class="muted small"></div>
+        <div class="tablewrap"><table id="table"></table></div>
+        <p class="muted small">Źródło wartości: <span class="src">projekt</span> ustawienie globalne,
+          <span class="src s-płyta">płyta</span>, <span class="src s-obiekt">obiekt</span>, <span class="src s-część">część</span> — nadpisanie na danym poziomie.
+          ✎ = zmienione względem systemowego presetu. Wpływ (●) to orientacyjna ocena, jak często dane ustawienie decyduje o jakości wydruku.</p>
+      </div>
+    </section>
+
+    <section id="tab-group" class="tab" hidden>
+      <div class="card">
+        <h2>Oznacz wydruki</h2>
+        <p class="muted small">Oznacz kilka elementów jako 👍 (drukuje się dobrze) i 👎 (drukuje się źle).
+          Narzędzie znajdzie ustawienia, które <b>rozdzielają</b> obie grupy, i zaproponuje zakres z „dobrych” wydruków.
+          Im więcej przykładów, tym mniej przypadkowych zbieżności.</p>
+        <div class="tablewrap"><table id="itemsTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>Ustawienia, które różnią dobre od złych</h2>
+        <div id="groupResult"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted small">Slicer Diff · działa offline, bez serwera · pliki nie opuszczają przeglądarki</footer>
+
+  <script src="js/zip.js"></script>
+  <script src="js/settings-meta.js"></script>
+  <script src="js/parse3mf.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
