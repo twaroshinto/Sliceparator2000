@@ -92,10 +92,12 @@
     $("#tab-compare").hidden = !has || state.tab !== "compare";
     $("#tab-group").hidden = !has || state.tab !== "group";
     $("#tab-map").hidden = !has || state.tab !== "map";
+    $("#tab-diag").hidden = !has || state.tab !== "diag";
     renderProjects();
     if (!has) return;
     if (state.tab === "compare") { renderViewers(); renderPickers(); renderCompare(); }
     else if (state.tab === "map") renderMap();
+    else if (state.tab === "diag") renderDiag();
     else renderGroup();
   }
 
@@ -658,6 +660,108 @@
       $("#table")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }));
   }
+
+  // ---------- print diagnosis
+  const DIAG_KEY = "slicerdiff.diag";
+  const DIAG_FIELDS = { brand: "#dfBrand", type: "#dfType", temp: "#dfTemp", maxvol: "#dfMaxvol", flow: "#dfFlow", k: "#dfK", dry: "#dfDry" };
+  state.diag = { uid: null, sel: ["skin"], last: [] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(DIAG_KEY) || "{}");
+    for (const [k, sel] of Object.entries(DIAG_FIELDS)) if (saved.fil?.[k] != null) $(sel).value = saved.fil[k];
+    if (Array.isArray(saved.sel)) state.diag.sel = saved.sel.filter((id) => Diagnose.PROBLEMS.some((p) => p.id === id));
+  } catch { /* storage blocked */ }
+  const diagFil = () => Object.fromEntries(Object.entries(DIAG_FIELDS).map(([k, sel]) => [k, $(sel).value]));
+  const diagSave = () => { try { localStorage.setItem(DIAG_KEY, JSON.stringify({ fil: diagFil(), sel: state.diag.sel })); } catch { /* ignore */ } };
+  for (const sel of Object.values(DIAG_FIELDS)) $(sel).addEventListener("input", () => { diagSave(); renderDiag(); });
+  $("#diagItem").onchange = () => { state.diag.uid = $("#diagItem").value; renderDiag(); };
+
+  const diagGeo = new Map(); // uid -> overhangHist result | null
+  function diagDrawables(it, geo) {
+    if (it.kind === "plate") return geo.plates.get(it.plateId) || [];
+    const all = [...geo.plates.values()].flat();
+    return it.objId != null ? all.filter((d) => d.objId === it.objId) : all;
+  }
+
+  function renderDiag() {
+    const it = findItem(state.diag.uid) || findItem(state.sel.A);
+    if (!it) return;
+    state.diag.uid = it.uid;
+    $("#diagItem").innerHTML = optionsHtml(it.uid);
+    if (!diagGeo.has(it.uid)) {
+      diagGeo.set(it.uid, undefined); // loading
+      it.project.loadGeometry().then((geo) => {
+        diagGeo.set(it.uid, geo ? Diagnose.overhangHist(diagDrawables(it, geo), geo.stride || 1) : null);
+      }).catch((err) => { console.error(err); diagGeo.set(it.uid, null); })
+        .then(() => { if (state.tab === "diag" && state.diag.uid === it.uid) renderDiag(); });
+    }
+    const geo = diagGeo.get(it.uid);
+    const C = Diagnose.context(it, geo && geo.objects ? geo : null, diagFil());
+    renderDiagReport(it, C, geo);
+    $("#diagProbs").innerHTML = Diagnose.PROBLEMS.map((p) => `<button type="button" class="dprob" data-id="${p.id}" aria-pressed="${state.diag.sel.includes(p.id)}">
+      <b>${esc(Diagnose.tx(p.name))}</b><span>${esc(Diagnose.tx(p.look))}</span></button>`).join("");
+    $("#diagProbs").querySelectorAll(".dprob").forEach((b) => (b.onclick = () => {
+      const id = b.dataset.id, sel = state.diag.sel;
+      state.diag.sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+      diagSave();
+      renderDiag();
+    }));
+    renderDiagResults(C);
+  }
+
+  function renderDiagReport(it, C, geo) {
+    const f2 = (x) => String(+(+x).toFixed(2));
+    const specs = [[t("printer"), C.s("printer_settings_id")], [t("process"), C.s("print_settings_id")],
+      [t("filaments"), C.filName], [t("fType"), C.ftype || "—"],
+      [t("dLayer"), C.vlh ? t("dVar", { a: f2(C.vlh.min), b: f2(C.vlh.max) }) : `${C.lh} mm`],
+      [t("dWalls"), `${C.g("wall_loops")} / ${C.s("sparse_infill_density")}`], [t("dOuter"), `${C.owSpeed} mm/s`],
+      [t("dTemps"), `${C.temp} / ${C.g(C.bedKey)} °C`],
+      [t("dSupport"), C.supportOn ? `${C.s("support_type")}, ${t("dThr", { v: C.thr })}` : t("dOff")]];
+    const dl = `<dl class="dspecs">${specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || "—")}</dd></div>`).join("")}</dl>`;
+
+    let zones;
+    if (geo === undefined) zones = `<p class="muted small">${esc(t("viewerLoading"))}</p>`;
+    else if (!C.hasGeo) zones = `<p class="muted small">${esc(t("diagNoGeo"))}</p>`;
+    else {
+      const rows = C.zones.map((z) => ({ name: Diagnose.tx(z.name), sub: t("zDeg", { a: Math.round(z.a), b: Math.round(Math.min(z.b, 90)) }), area: z.area, sp: `${z.speed} mm/s`, hot: z.full && z.area > 50 }));
+      if (C.supportOn) rows.push({ name: t("zOnSupports"), sub: t("zAbove", { a: 90 - C.thr }), area: C.supArea, sp: t("zSupports"), dim: true });
+      const mx = Math.max(1, ...rows.map((r) => r.area));
+      const what = t(it.kind === "plate" ? "whatPlate" : it.objId != null ? "whatObj" : "whatAll");
+      zones = `<p class="muted small">${esc(t("diagZonesNote", { what, lh: C.lh, lw: f2(C.owLw) }))}</p>
+        <div class="dchart">${rows.map((r) => `<div class="drow"><div class="dnm"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small>${r.hot ? `<small class="dhot">${esc(t("zFull"))}</small>` : ""}</div>
+          <div class="dtrack"><div class="dbar${r.hot ? " hot" : r.dim ? " dim" : ""}" style="width:${((r.area / mx) * 100).toFixed(1)}%"></div></div>
+          <div class="dval">${(r.area / 100).toFixed(1)} cm²<small>${esc(r.sp)}</small></div></div>`).join("")}</div>`;
+    }
+
+    const lim = C.limit > 0 && Number.isFinite(C.limit) ? C.limit : 0, top = Math.max(lim * 1.2, ...C.flows.map((f) => f.flow), 1);
+    const flows = `<p class="muted small">${esc(t("diagFlowsNote", { v: lim ? lim.toFixed(1) : "—", src: t(C.limitUser > 0 ? "limUser" : "limFile"), h: f2(C.lhMax) }))}</p>
+      <div class="dchart">${C.flows.map((f) => `<div class="drow"><div class="dnm"><b>${esc(Diagnose.tx(f.name))}</b><small>${f.speed} mm/s · ${f2(f.h)} × ${f2(f.w)} mm</small></div>
+        <div class="dtrack"><div class="dbar${lim && f.flow > lim ? " hot" : ""}" style="width:${((Math.min(f.flow, top) / top) * 100).toFixed(1)}%"></div>${lim ? `<div class="dlim" style="left:${((lim / top) * 100).toFixed(1)}%"></div>` : ""}</div>
+        <div class="dval">${f.flow.toFixed(1)}<small>mm³/s</small></div></div>`).join("")}</div>`;
+
+    $("#diagReport").innerHTML = `${dl}<h3>${esc(t("diagZones"))}</h3>${zones}<h3>${esc(t("diagFlows"))}</h3>${flows}`;
+  }
+
+  function renderDiagResults(C) {
+    const res = state.diag.last = Diagnose.run(C, state.diag.sel);
+    const tx = Diagnose.tx;
+    const label = (f) => (f.label ? tx(f.label) : meta(f.key).label);
+    $("#diagRes").innerHTML = !res.length ? `<p class="muted">${esc(t("diagPick"))}</p>` : res.map((r) => `<h3 class="dproblem">${esc(tx(r.name))}</h3>
+      ${r.findings.length ? `<div class="tablewrap"><table class="dtable"><thead><tr><th>${esc(t("rating"))}</th><th>${esc(t("thSetting"))}</th><th>${esc(t("thNowSug"))}</th><th>${esc(t("thWhy"))}</th></tr></thead><tbody>
+        ${r.findings.map((f) => `<tr class="dsev${f.sev}"><td class="dsev">${esc(t("sev" + f.sev))}</td>
+          <td><b>${esc(label(f))}</b>${f.key ? `<br><code>${esc(f.key)}</code>` : ""}${f.src && f.src !== "g" && f.src !== "calc" ? ` <span class="src s-${esc(f.src)}">${esc(srcName(f.src))}</span>` : ""}</td>
+          <td class="dchg"><s>${esc(tx(f.cur))}</s><br><b>→ ${esc(tx(f.sug))}</b></td>
+          <td>${esc(tx(f.why))}<div class="muted small">${esc(t("diagWhere"))} ${esc(tx(f.where))}</div></td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted">${esc(t("diagNothing"))}</p>`}`).join("");
+  }
+
+  $("#diagCopy").onclick = async () => {
+    const tx = Diagnose.tx;
+    const md = state.diag.last.map((r) => `### ${tx(r.name)}\n` + r.findings.filter((f) => f.sev > 0).map((f) =>
+      `- **${f.label ? tx(f.label) : meta(f.key).label}**${f.key ? ` (\`${f.key}\`)` : ""}: ${tx(f.cur)} → ${tx(f.sug)} — ${tx(f.where)}`).join("\n")).join("\n\n");
+    try { await navigator.clipboard.writeText(md); $("#diagCopy").textContent = t("copied"); }
+    catch { /* clipboard blocked */ }
+    setTimeout(() => ($("#diagCopy").textContent = t("copyMd")), 1500);
+  };
 
   render();
 })();

@@ -29,6 +29,11 @@ Język interfejsu (polski / angielski) wybiera się automatycznie wg ustawień p
   które **ograniczają** faktyczną wartość (prędkość vs maks. przepływ filamentu, przyspieszenie vs limit maszyny, grubość góry/dołu/ścian)
   i które trzeba oceniać **razem** (np. temperatura + przepływ + prędkość, stringi, warping). W porównaniu różnice bez znaczenia są
   wyszarzone, mają ocenę 0 i można je ukryć; przy przenoszeniu ustawień pojawia się ostrzeżenie, jeśli ustawienie nie zadziała w celu.
+- **Diagnostyka wydruku** (zakładka): wybierz element i objaw z katalogu (np. dziurkowana „skóra” na zaokrągleniach,
+  opadające nawisy, brzydki spód nad podporami, stringi, warping, szew, pasy) — narzędzie liczy z geometrii, ile powierzchni
+  wpada w każde pasmo prędkości nawisu, sprawdza przepływ każdego elementu względem limitu filamentu i wskazuje podejrzane
+  ustawienia z obecną i sugerowaną wartością. Opcjonalnie można wpisać dane z kalibracji filamentu (maks. przepływ, flow ratio, K,
+  zakres temperatur, czy był suszony) — wtedy wskaże też rozjazdy z profilem w pliku.
 - Czas/masa/ostrzeżenia slicera, modyfikatory zakresu wysokości, zmienna wysokość warstwy, eksport CSV i Markdown.
 
 ### Uruchomienie lokalne
@@ -60,6 +65,11 @@ settings; a choice made in the menu is remembered.
 - **Dependency map** (tab): settings that **switch off** others (e.g. supports off → support Z distance doesn't matter), that **limit**
   the effective value (speed vs max volumetric flow, acceleration vs machine limit, shell thickness) and that must be judged **together**.
   Differences that don't matter are greyed out, rated 0 and can be hidden; the transfer plan warns when a setting won't take effect.
+- **Print diagnosis** (tab): pick an element and a symptom from the catalog (porous “skin” on gentle curves, drooping overhangs,
+  rough surface above supports, stringing, warping, seam, banding…). The tool measures from the geometry how much surface falls
+  into each overhang-speed band, checks each feature's flow against the filament limit and lists suspect settings with the current
+  and suggested value. Optionally enter your filament calibration (max flow, flow ratio, K, temperature range, dried or not) to also
+  flag mismatches with the profile in the file.
 
 ## Pliki / Files
 
@@ -71,6 +81,7 @@ js/parse3mf.js       3MF parser: settings, plates, objects, geometry
 js/viewer.js         canvas 3D preview with pixel-exact picking
 js/transfer.js       settings transfer → modified 3MF
 js/deps.js           dependency map: switches, limits (calculated values), couplings
+js/diagnose.js       print diagnosis: overhang bands from geometry, flow check, symptom → suspect settings
 js/settings-meta.js  setting labels (pl/en), categories, impact weights, importance rating
 js/demo.js           example data
 js/app.js            UI
