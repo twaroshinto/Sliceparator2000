@@ -81,7 +81,8 @@ const Demo = (() => {
 
     const badGlobal = {
       ...base,
-      outer_wall_speed: "300", outer_wall_acceleration: "10000", enable_overhang_speed: "0", brim_type: "no_brim",
+      outer_wall_speed: "300", outer_wall_acceleration: "10000", enable_overhang_speed: "0", brim_type: "no_brim", brim_width: "8",
+      support_top_z_distance: "0.15", support_interface_top_layers: "3",
       filament_settings_id: ["Generic PETG @BBL X1C"], filament_type: ["PETG"], filament_colour: ["#1E88E5"],
       nozzle_temperature: ["235"], nozzle_temperature_initial_layer: ["240"], textured_plate_temp: ["70"],
       textured_plate_temp_initial_layer: ["70"], filament_flow_ratio: ["0.95"], filament_max_volumetric_speed: ["16"],

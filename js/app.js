@@ -91,9 +91,12 @@
     $("#tabs").hidden = !has;
     $("#tab-compare").hidden = !has || state.tab !== "compare";
     $("#tab-group").hidden = !has || state.tab !== "group";
+    $("#tab-map").hidden = !has || state.tab !== "map";
     renderProjects();
     if (!has) return;
-    if (state.tab === "compare") { renderViewers(); renderPickers(); renderCompare(); } else renderGroup();
+    if (state.tab === "compare") { renderViewers(); renderPickers(); renderCompare(); }
+    else if (state.tab === "map") renderMap();
+    else renderGroup();
   }
 
   document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => {
@@ -295,18 +298,27 @@
         const na = num(va), nb = num(vb);
         if (na !== null && nb !== null) delta = { abs: nb - na, pct: na !== 0 ? ((nb - na) / Math.abs(na)) * 100 : null };
       }
-      const rating = same ? 0 : SettingsMeta.rating(k, info.weight, delta, va === undefined || vb === undefined);
-      return { key: k, info, va, vb, sa: ea?.src, sb: eb?.src, same, delta, rating,
+      let rating = same ? 0 : SettingsMeta.rating(k, info.weight, delta, va === undefined || vb === undefined);
+      // dependencies: a difference in a setting that is switched off (or capped to the same effective value) doesn't reach the print
+      const ia = Deps.inactive(k, A.effective), ib = Deps.inactive(k, B.effective);
+      const neutral = same ? null : Deps.neutralized(k, A.effective, B.effective);
+      let moot = false;
+      if (!same) {
+        if ((ia.length && ib.length) || neutral) { moot = true; rating = 0; }
+        else if (ia.length || ib.length) rating = Math.round(rating * 0.5);
+      }
+      return { key: k, info, va, vb, sa: ea?.src, sb: eb?.src, same, delta, rating, ia, ib, neutral, moot,
         modA: A.project.userModified.has(k), modB: B.project.userModified.has(k) };
     });
   }
 
-  ["#onlyDiff", "#hideMeta", "#onlyImportant", "#cat", "#search", "#sort"].forEach((s) => $(s)?.addEventListener("input", () => renderCompare()));
+  ["#onlyDiff", "#hideMeta", "#onlyImportant", "#hideMoot", "#cat", "#search", "#sort"].forEach((s) => $(s)?.addEventListener("input", () => renderCompare()));
 
   function visibleRows(rows) {
     const onlyDiff = $("#onlyDiff").checked, hideMeta = $("#hideMeta").checked, imp = $("#onlyImportant").checked;
+    const hideMoot = $("#hideMoot")?.checked;
     const cat = $("#cat").value, q = $("#search").value.trim().toLowerCase();
-    return rows.filter((r) => (!onlyDiff || !r.same) && (!hideMeta || r.info.weight > 0) && (!imp || r.info.weight >= 2)
+    return rows.filter((r) => (!onlyDiff || !r.same) && (!hideMeta || r.info.weight > 0) && (!imp || r.info.weight >= 2) && (!hideMoot || !r.moot)
       && (!cat || r.info.cat === cat)
       && (!q || r.key.toLowerCase().includes(q) || r.info.label.toLowerCase().includes(q)));
   }
@@ -329,6 +341,26 @@
     return `${body}${src && src !== "g" ? `<span class="src s-${src}">${esc(srcName(src))}</span>` : ""}${mod ? `<span class="mod" title="${esc(t("modTitle"))}">✎</span>` : ""}`;
   }
 
+  /** Short dependency note for a row (gates, caps, couplings). */
+  function depNote(r, rows) {
+    if (r.same) return "";
+    const L = I18n.lang;
+    const why = (rs) => esc(rs.map((x) => Deps.tx(x, L)).join("; "));
+    const parts = [];
+    if (r.ia.length && r.ib.length) parts.push(`<span class="dep dep-off">⛔ ${esc(t("depBothOff"))} ${why(r.ia)}</span>`);
+    else if (r.ia.length) parts.push(`<span class="dep dep-half">⛔ ${esc(t("depOffA"))} ${why(r.ia)}</span>`);
+    else if (r.ib.length) parts.push(`<span class="dep dep-half">⛔ ${esc(t("depOffB"))} ${why(r.ib)}</span>`);
+    if (r.neutral) parts.push(`<span class="dep dep-off">⚖ ${esc(t("depNeutral", { v: r.neutral.value }))} ${esc(Deps.tx(r.neutral.cap, L))}</span>`);
+    if (!r.moot) {
+      const changed = new Set(rows.filter((x) => !x.same && !x.moot && x.key !== r.key).map((x) => x.key));
+      for (const c of Deps.couplingsFor(r.key)) {
+        const others = c.keys.filter((k) => changed.has(k));
+        if (others.length) parts.push(`<span class="dep dep-link" title="${esc(Deps.tx(c, L))}">🔗 ${esc(t("depCoupled"))} ${esc(others.map((k) => meta(k).label).join(", "))}</span>`);
+      }
+    }
+    return parts.length ? `<div class="deps">${parts.join("")}</div>` : "";
+  }
+
   let lastRows = [];
   function renderCompare() {
     const A = findItem(state.sel.A), B = findItem(state.sel.B);
@@ -343,7 +375,8 @@
     lastRows = vis;
 
     $("#summary").textContent = A === B ? t("same")
-      : t("summary", { d: diffs.length, h: diffs.filter((r) => r.rating >= 67).length, v: vis.length, n: rows.length });
+      : t("summary", { d: diffs.length, h: diffs.filter((r) => r.rating >= 67).length, v: vis.length, n: rows.length })
+        + (diffs.some((r) => r.moot) ? t("summaryMoot", { m: diffs.filter((r) => r.moot).length }) : "");
 
     // suspects, ranked by importance rating
     const tA = state.tags[A.uid], tB = state.tags[B.uid];
@@ -359,14 +392,14 @@
         return `<div class="sus r-${level(r.rating)}"><div class="sus-top"><span class="rank">#${i + 1}</span><span class="lbl">${esc(r.info.label)}</span>${weightDots(r.info.weight)}</div>
           ${ratingHtml(r.rating, true)}
           <div class="vals"><span class="ca">A</span> ${esc(r.va ?? t("missing"))} → <span class="cb">B</span> ${esc(r.vb ?? t("missing"))} <span class="muted">${fmtDelta(r.delta)}</span></div>
-          ${dir}<div class="hint">${esc(r.info.hint)}</div></div>`;
+          ${dir}<div class="hint">${esc(r.info.hint)}</div>${depNote(r, rows)}</div>`;
       }).join("")}</div></div>` : "";
 
     // transfer state (reset when the compared pair changes)
     const pair = A.uid + "|" + B.uid;
     if (state.tr.pair !== pair) { state.tr = { keys: new Set(), dir: null, pair, msg: state.tr.pair ? "" : state.tr.msg }; }
     const { src, dst } = trEnds(A, B);
-    const transferable = (r) => !r.same && r.info.weight > 0 && src.effective[r.key] !== undefined;
+    const transferable = (r) => !r.same && r.info.weight > 0 && !r.key.startsWith("calc_") && src.effective[r.key] !== undefined;
     lastTransferable = vis.filter(transferable);
     renderTransfer(rows, A, B);
 
@@ -375,9 +408,9 @@
       let catRow = "";
       if (!byRating && r.info.cat !== lastCat) { lastCat = r.info.cat; catRow = `<tr class="cat"><td colspan="7">${esc(t("cat_" + lastCat))}</td></tr>`; }
       const cb = transferable(r) ? `<input type="checkbox" class="trk" data-key="${esc(r.key)}" title="${esc(t("trCheck"))}" ${state.tr.keys.has(r.key) ? "checked" : ""}>` : "";
-      return `${catRow}<tr class="${r.same ? "" : "diff"}${state.tr.keys.has(r.key) ? " picked" : ""}">
+      return `${catRow}<tr class="${r.same ? "" : "diff"}${r.moot ? " moot" : ""}${state.tr.keys.has(r.key) ? " picked" : ""}">
         <td class="tr-col">${cb}</td>
-        <td>${esc(r.info.label)}<div class="key">${esc(r.key)}</div>${r.info.hint && !r.same ? `<div class="hint-row">${esc(r.info.hint)}</div>` : ""}</td>
+        <td>${esc(r.info.label)}<div class="key">${esc(r.key)}</div>${r.info.hint && !r.same ? `<div class="hint-row">${esc(r.info.hint)}</div>` : ""}${depNote(r, rows)}</td>
         <td class="va">${valHtml(r.va, r.sa, r.modA)}</td>
         <td class="vb">${valHtml(r.vb, r.sb, r.modB)}</td>
         <td class="delta">${fmtDelta(r.delta)}</td>
@@ -414,6 +447,10 @@
     const keys = [...state.tr.keys].filter((k) => rows.some((r) => r.key === k && !r.same));
     const { entries, skipped } = Transfer.plan(src, dst, keys);
     const writable = Transfer.canWrite(dst);
+    // Will the transferred setting actually work in the target (after all planned changes)?
+    const sim = { ...dst.effective };
+    for (const e of entries) sim[e.key] = { value: e.value, src: "x" };
+    const offInTarget = (e) => Deps.inactive(e.key, sim);
     const lvl = (e) => `<span class="lvl lvl-${e.level}">${esc(t("trLevel_" + e.level))}</span>${e.wide ? ` <span class="warnmark" title="${esc(t("trWide"))}">⚠</span>` : ""}`;
     box.innerHTML = `<div class="tr-head"><h2>${esc(t("trTitle"))}</h2>
         <span class="seg" id="trDir"><button type="button" data-dir="AB" class="${from === "A" ? "on" : ""}">A → B</button><button type="button" data-dir="BA" class="${from === "B" ? "on" : ""}">B → A</button></span>
@@ -422,7 +459,7 @@
       <p class="muted small">${esc(t("trHint"))} <b>${esc(t("trFrom"))} <span class="c${from.toLowerCase()}">${from}</span>: ${esc(itemName(src))}</b> ${esc(t("trTo"))} <b><span class="c${to.toLowerCase()}">${to}</span>: ${esc(itemName(dst))}</b></p>
       ${!writable ? `<p class="warn">${esc(t("trNotWritable", { f: dst.project.fileName }))}</p>` : ""}
       ${entries.length ? `<div class="tablewrap"><table class="trtable"><thead><tr><th>${esc(t("thSetting"))}</th><th>${to}: ${esc(t("trNow"))}</th><th>→</th><th>${esc(t("trWhere"))}</th></tr></thead><tbody>
-        ${entries.map((e) => `<tr><td>${esc(meta(e.key).label)}<div class="key">${esc(e.key)}</div></td><td class="mono">${esc(e.prev ?? t("missing"))}</td><td class="mono new">${esc(e.value)}</td><td>${lvl(e)}</td></tr>`).join("")}
+        ${entries.map((e) => `<tr><td>${esc(meta(e.key).label)}<div class="key">${esc(e.key)}</div>${offInTarget(e).length ? `<div class="deps"><span class="dep dep-half">⛔ ${esc(t("trInactive"))} ${esc(offInTarget(e).map((x) => Deps.tx(x, I18n.lang)).join("; "))}</span></div>` : ""}</td><td class="mono">${esc(e.prev ?? t("missing"))}</td><td class="mono new">${esc(e.value)}</td><td>${lvl(e)}</td></tr>`).join("")}
         </tbody></table></div>
         ${entries.some((e) => e.wide) ? `<p class="small warn">⚠ ${esc(t("trWide"))}</p>` : ""}`
       : `<p class="muted">${esc(t("trNone"))}</p>`}
@@ -503,7 +540,11 @@
     for (const k of keys) {
       const info = meta(k);
       if (info.weight === 0) continue;
-      const gv = good.map((i) => i.effective[k]?.value ?? "—"), bv = bad.map((i) => i.effective[k]?.value ?? "—");
+      // values of prints where this setting is switched off by another one don't count
+      const act = (arr) => arr.filter((i) => !Deps.inactive(k, i.effective).length);
+      const ga = act(good), ba = act(bad);
+      if (!ga.length || !ba.length) continue;
+      const gv = ga.map((i) => i.effective[k]?.value ?? "—"), bv = ba.map((i) => i.effective[k]?.value ?? "—");
       const all = [...gv, ...bv];
       if (all.every((v) => sameVal(v, all[0]))) continue;
       const gn = gv.map(num), bn = bv.map(num);
@@ -536,6 +577,86 @@
         <td>${r.kind === "full" ? `<span class="sep-full">${esc(t("separates"))}</span>` : `<span class="sep-part">${esc(t("partial"))}</span>`}</td>
         <td>${esc(r.suggestion)}${r.info.hint ? `<div class="hint-row">${esc(r.info.hint)}</div>` : ""}</td></tr>`).join("")}
       </tbody></table></div>` : `<p>${esc(t("noSep"))}</p>`}`;
+  }
+
+  // ---------- dependency map
+  function renderMap() {
+    const A = findItem(state.sel.A), B = findItem(state.sel.B);
+    if (!A || !B) return;
+    const L = I18n.lang, ea = A.effective, eb = B.effective;
+    const va = (k) => ea[k]?.value, vb = (k) => eb[k]?.value;
+    const short = (v) => { const s = v === undefined ? "—" : String(v); return s.length > 24 ? s.slice(0, 24) + "…" : s; };
+    const diff = (k) => va(k) !== vb(k);
+    const keys = [...new Set([...Object.keys(ea), ...Object.keys(eb)])];
+    $("#mapPair").innerHTML = `<span class="tagA">A</span> ${esc(itemName(A))} &nbsp; <span class="tagB">B</span> ${esc(itemName(B))}`;
+    const chip = (k, cls = "") => `<button type="button" class="mchip ${cls} ${diff(k) ? "mdiff" : ""}" data-key="${esc(k)}" title="${esc(k)}">
+      <span class="mlab">${diff(k) ? "● " : ""}${esc(meta(k).label)}</span>
+      <span class="mvals"><span class="va">${esc(short(va(k)))}</span>${diff(k) ? ` <span class="vb">${esc(short(vb(k)))}</span>` : ""}</span></button>`;
+
+    // Gates
+    const gates = Deps.GATES.map((g) => {
+      const offA = g.off((k) => va(k)), offB = g.off((k) => vb(k));
+      const kids = [...new Set([...Deps.targetsIn(g, keys, ea), ...Deps.targetsIn(g, keys, eb)])];
+      const kidState = (k) => {
+        const ia = Deps.inactive(k, ea).includes(g), ib = Deps.inactive(k, eb).includes(g);
+        return ia && ib ? "k-off" : ia || ib ? "k-half" : "k-on";
+      };
+      const order = { "k-off": 0, "k-half": 1, "k-on": 2 };
+      kids.sort((x, y) => diff(y) - diff(x) || order[kidState(x)] - order[kidState(y)]);
+      const nDiffMoot = kids.filter((k) => diff(k) && kidState(k) === "k-off").length;
+      const rank = offA !== offB ? 0 : offA ? 1 : 2;
+      return { g, offA, offB, kids, kidState, rank, nDiffMoot };
+    }).filter((x) => x.kids.length && x.g.parents.some((k) => va(k) !== undefined || vb(k) !== undefined));
+    gates.sort((x, y) => x.rank - y.rank || y.nDiffMoot - x.nDiffMoot);
+    const st = (off) => `<span class="gst ${off ? "gst-off" : "gst-on"}">${esc(off ? t("mapOff") : t("mapOn"))}</span>`;
+    const MAXK = 10;
+    $("#mapGates").innerHTML = gates.length ? gates.map(({ g, offA, offB, kids, kidState, rank }) => `
+      <div class="gate r${rank}">
+        <div class="gparent">
+          ${g.parents.filter((k) => va(k) !== undefined || vb(k) !== undefined).slice(0, 3).map((k) => chip(k)).join("")}
+          <div class="gstate"><span class="tagA">A</span> ${st(offA)} <span class="tagB">B</span> ${st(offB)}</div>
+          <div class="small muted">${esc(Deps.tx(g, L))}${Deps.nx(g, L) ? ` <i>${esc(Deps.nx(g, L))}</i>` : ""}</div>
+        </div>
+        <div class="garrow" aria-hidden="true">⟶</div>
+        <div class="gkids">${kids.slice(0, MAXK).map((k) => chip(k, kidState(k))).join("")}
+          ${kids.length > MAXK ? `<span class="muted small">${esc(t("mapMore", { n: kids.length - MAXK }))}</span>` : ""}</div>
+      </div>`).join("") : `<p class="muted">${esc(t("mapNone"))}</p>`;
+
+    // Caps
+    const cv = (eff, cap) => {
+      const raw = cap.raw.map((k) => eff[k]?.value).filter((v) => v !== undefined).join(" / ");
+      const c = eff[cap.calc]?.value;
+      if (c === undefined) return `<span class="muted">${esc(raw || "—")}</span>`;
+      const r0 = parseFloat(eff[cap.raw[0]]?.value);
+      const limited = cap.calc.endsWith("speed") || cap.calc.endsWith("acceleration") ? Number.isFinite(r0) && parseFloat(c) < r0 - 1e-9 : false;
+      return `${esc(raw)} → <b>${esc(c)}</b>${limited ? ` <span class="badge-lim">${esc(t("mapLimited"))}</span>` : ""}`;
+    };
+    const caps = Deps.CAPS.filter((c) => ea[c.calc] || eb[c.calc]);
+    $("#mapCaps").innerHTML = `<thead><tr><th>${esc(t("thSetting"))}</th><th>${esc(t("thLimiters"))}</th>
+      <th>${esc(t("thEffective", { s: "A" }))}</th><th>${esc(t("thEffective", { s: "B" }))}</th></tr></thead><tbody>
+      ${caps.map((c) => `<tr class="${va(c.calc) !== vb(c.calc) ? "cap-diff" : ""}"><td>${chip(c.calc)}<div class="small muted">${esc(Deps.tx(c, L))}</div></td>
+        <td>${c.limiters.filter((k) => va(k) !== undefined || vb(k) !== undefined).map((k) => chip(k)).join("")}</td>
+        <td>${cv(ea, c)}</td><td>${cv(eb, c)}</td></tr>`).join("")}</tbody>`;
+
+    // Couplings
+    const cps = Deps.COUPLINGS.map((c) => {
+      const ks = c.keys.filter((k) => va(k) !== undefined || vb(k) !== undefined);
+      return { c, ks, n: ks.filter(diff).length };
+    }).filter((x) => x.ks.length > 1).sort((x, y) => y.n - x.n);
+    $("#mapCouplings").innerHTML = cps.map(({ c, ks, n }) => `<div class="coupling ${n > 1 ? "hot" : ""}">
+      <div class="small">${esc(Deps.tx(c, L))}</div>
+      <div class="cchips">${ks.map((k) => chip(k)).join("")}</div>
+      <div class="small muted">${esc(t("mapChanged", { n, m: ks.length }))}</div></div>`).join("");
+
+    $("#tab-map").querySelectorAll(".mchip").forEach((b) => (b.onclick = () => {
+      state.tab = "compare";
+      document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x.dataset.tab === "compare"));
+      $("#onlyDiff").checked = false;
+      $("#hideMoot").checked = false;
+      $("#search").value = b.dataset.key;
+      render();
+      $("#table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
   }
 
   render();

@@ -68,6 +68,7 @@ const Parse3MF = (() => {
     [/textured/i, "textured_plate_temp"], [/cool/i, "cool_plate_temp"], [/eng/i, "eng_plate_temp"],
     [/high temp|smooth|pei/i, "hot_plate_temp"]];
   function addDerived(eff) {
+    Deps.addCalculated(eff);
     const bed = eff.curr_bed_type?.value;
     const hit = bed && BED.find(([re]) => re.test(bed));
     if (!hit) return eff;

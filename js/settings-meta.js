@@ -188,6 +188,18 @@ const SettingsMeta = (() => {
     nozzle_type: ["pr", 1, "Typ dyszy", "Nozzle type", "", ""],
     print_settings_id: ["oth", 2, "Profil procesu", "Process profile", "", ""],
 
+    // --- Calculated effective values (deps.js) — not settable, shown to compare what is really printed
+    calc_outer_wall_speed: ["v", 3, "Prędkość ściany zewn. – faktyczna (limit przepływu)", "Outer wall speed – effective (flow limit)", "Ustawiona prędkość, ale nie więcej niż pozwala maks. przepływ filamentu przy tej warstwie i linii.", "Set speed, capped by the filament's max flow at this layer height and line width."],
+    calc_inner_wall_speed: ["v", 2, "Prędkość ścian wewn. – faktyczna (limit przepływu)", "Inner wall speed – effective (flow limit)", "", ""],
+    calc_sparse_infill_speed: ["v", 2, "Prędkość wypełnienia – faktyczna (limit przepływu)", "Sparse infill speed – effective (flow limit)", "", ""],
+    calc_internal_solid_infill_speed: ["v", 2, "Prędkość pełnego wypełnienia – faktyczna (limit przepływu)", "Internal solid infill speed – effective (flow limit)", "", ""],
+    calc_top_surface_speed: ["v", 2, "Prędkość górnej powierzchni – faktyczna (limit przepływu)", "Top surface speed – effective (flow limit)", "", ""],
+    calc_gap_infill_speed: ["v", 1, "Prędkość szczelin – faktyczna (limit przepływu)", "Gap infill speed – effective (flow limit)", "", ""],
+    calc_outer_wall_acceleration: ["a", 3, "Przyspieszenie ściany zewn. – faktyczne (limit maszyny)", "Outer wall acceleration – effective (machine limit)", "", ""],
+    calc_top_shell_thickness: ["s", 3, "Grubość góry – faktyczna [mm]", "Top shell thickness – effective [mm]", "Większa z: warstwy × wysokość warstwy oraz minimalna grubość.", "The larger of: layers × layer height and the minimum thickness."],
+    calc_bottom_shell_thickness: ["s", 2, "Grubość dołu – faktyczna [mm]", "Bottom shell thickness – effective [mm]", "", ""],
+    calc_wall_thickness: ["s", 3, "Grubość ścian – faktyczna [mm]", "Wall thickness – effective [mm]", "Linia zewnętrzna + (liczba ścian − 1) × linia wewnętrzna.", "Outer line + (wall loops − 1) × inner line."],
+
     // --- Other
     print_sequence: ["oth", 2, "Kolejność druku (warstwami / obiektami)", "Print sequence (by layer / by object)", "", ""],
     spiral_mode: ["oth", 3, "Tryb wazy (spiral)", "Spiral vase mode", "", ""],

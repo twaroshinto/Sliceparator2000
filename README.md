@@ -24,6 +24,11 @@ Język interfejsu (polski / angielski) wybiera się automatycznie wg ustawień p
   druku do płyty, a filament/drukarka do ustawień projektu (Bambu Studio nie pozwala ich ustawić per obiekt — podgląd
   planu to pokazuje). Geometria i pozostałe pliki są kopiowane bajt w bajt; nieaktualny G-code z pociętych płyt jest usuwany.
   Wynik jest od razu wczytywany z powrotem do porównania.
+- **Mapa zależności** (zakładka): które ustawienia **wyłączają** inne (np. bez podpór „Odstęp Z podpory” nie ma znaczenia,
+  brim wyłączony → szerokość brimu, wypełnienie 0%, generator Classic → parametry Arachne, nadpisania retrakcji w filamencie…),
+  które **ograniczają** faktyczną wartość (prędkość vs maks. przepływ filamentu, przyspieszenie vs limit maszyny, grubość góry/dołu/ścian)
+  i które trzeba oceniać **razem** (np. temperatura + przepływ + prędkość, stringi, warping). W porównaniu różnice bez znaczenia są
+  wyszarzone, mają ocenę 0 i można je ukryć; przy przenoszeniu ustawień pojawia się ostrzeżenie, jeśli ustawienie nie zadziała w celu.
 - Czas/masa/ostrzeżenia slicera, modyfikatory zakresu wysokości, zmienna wysokość warstwy, eksport CSV i Markdown.
 
 ### Uruchomienie lokalne
@@ -52,6 +57,9 @@ settings; a choice made in the menu is remembered.
 - **Transfer settings and download a 3MF**: tick differences (⇄ column), choose the direction and download the modified project.
   Process settings go to the object/part, plate settings to the plate, filament/printer settings to the project (shown in the plan).
   Geometry and other files are copied byte-for-byte; stale G-code is removed. The result is loaded back for verification.
+- **Dependency map** (tab): settings that **switch off** others (e.g. supports off → support Z distance doesn't matter), that **limit**
+  the effective value (speed vs max volumetric flow, acceleration vs machine limit, shell thickness) and that must be judged **together**.
+  Differences that don't matter are greyed out, rated 0 and can be hidden; the transfer plan warns when a setting won't take effect.
 
 ## Pliki / Files
 
@@ -62,6 +70,7 @@ js/zip.js            ZIP/ZIP64 reader + rewriter (DecompressionStream / Compress
 js/parse3mf.js       3MF parser: settings, plates, objects, geometry
 js/viewer.js         canvas 3D preview with pixel-exact picking
 js/transfer.js       settings transfer → modified 3MF
+js/deps.js           dependency map: switches, limits (calculated values), couplings
 js/settings-meta.js  setting labels (pl/en), categories, impact weights, importance rating
 js/demo.js           example data
 js/app.js            UI

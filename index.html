@@ -32,6 +32,7 @@
     <nav class="tabs" id="tabs" hidden>
       <button data-tab="compare" class="active" type="button" data-i18n="tabCompare"></button>
       <button data-tab="group" type="button" data-i18n="tabGroup"></button>
+      <button data-tab="map" type="button" data-i18n="tabMap"></button>
     </nav>
 
     <section id="tab-compare" class="tab" hidden>
@@ -71,6 +72,7 @@
           <label><input type="checkbox" id="onlyDiff" checked> <span data-i18n="onlyDiff"></span></label>
           <label><input type="checkbox" id="hideMeta" checked> <span data-i18n="hideMeta"></span></label>
           <label><input type="checkbox" id="onlyImportant"> <span data-i18n="onlyImportant"></span></label>
+          <label><input type="checkbox" id="hideMoot"> <span data-i18n="hideMoot"></span></label>
           <select id="cat"></select>
           <select id="sort"><option value="cat" data-i18n="sortCat"></option><option value="rating" data-i18n="sortRating"></option></select>
           <input id="search" type="search" data-i18n-ph="search">
@@ -81,6 +83,29 @@
         <div id="summary" class="muted small"></div>
         <div class="tablewrap"><table id="table"></table></div>
         <p class="muted small" data-i18n-html="legend"></p>
+      </div>
+    </section>
+
+    <section id="tab-map" class="tab" hidden>
+      <div class="card">
+        <h2 data-i18n="mapTitle"></h2>
+        <p class="muted small" data-i18n-html="mapHint"></p>
+        <div id="mapPair" class="small"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="mapGates"></h2>
+        <p class="muted small" data-i18n-html="mapGatesHint"></p>
+        <div id="mapGates"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="mapCaps"></h2>
+        <p class="muted small" data-i18n="mapCapsHint"></p>
+        <div class="tablewrap"><table id="mapCaps"></table></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="mapCouplings"></h2>
+        <p class="muted small" data-i18n="mapCouplingsHint"></p>
+        <div id="mapCouplings" class="couplings"></div>
       </div>
     </section>
 
@@ -103,6 +128,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/zip.js"></script>
   <script src="js/settings-meta.js"></script>
+  <script src="js/deps.js"></script>
   <script src="js/parse3mf.js"></script>
   <script src="js/viewer.js"></script>
   <script src="js/transfer.js"></script>
