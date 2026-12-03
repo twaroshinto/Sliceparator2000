@@ -1,246 +1,259 @@
-/* Opis ustawień slicera: [etykieta PL, kategoria, waga wpływu 0–3, podpowiedź].
- * Waga: 3 = często decyduje o udanym/nieudanym wydruku, 2 = zauważalny wpływ,
- * 1 = drobny, 0 = metadane / G-code (domyślnie ukryte).
- * Klucze nieopisane dostają kategorię z reguł poniżej i wagę 1. */
+/* Setting descriptions: [category, weight 0–3, PL label, EN label, PL hint, EN hint].
+ * Weight: 3 = often decides whether a print succeeds, 2 = noticeable, 1 = minor,
+ * 0 = metadata / G-code (hidden by default). Unknown keys get a category from RULES and weight 1. */
 "use strict";
 const SettingsMeta = (() => {
-  const C = {
-    q: "Jakość",
-    s: "Wytrzymałość",
-    v: "Prędkość",
-    a: "Przyspieszenia",
-    sup: "Podpory",
-    adh: "Przyczepność / 1. warstwa",
-    fil: "Filament",
-    cool: "Chłodzenie",
-    ret: "Retrakcja / przejazdy",
-    pr: "Drukarka",
-    oth: "Inne",
-    meta: "Metadane / G-code",
-  };
-
   const M = {
-    // --- Jakość
-    layer_height: ["Wysokość warstwy", C.q, 3, "Wyższa = szybciej, ale widoczne schodki na łukach i gorsze nawisy."],
-    line_width: ["Szerokość linii (domyślna)", C.q, 2, "Szersze linie = mocniej, ale mniej detali."],
-    outer_wall_line_width: ["Szerokość linii – ściana zewnętrzna", C.q, 2, "Wpływa na wygląd powierzchni i wymiary."],
-    inner_wall_line_width: ["Szerokość linii – ściany wewnętrzne", C.q, 1, ""],
-    top_surface_line_width: ["Szerokość linii – górna powierzchnia", C.q, 1, ""],
-    sparse_infill_line_width: ["Szerokość linii – wypełnienie", C.q, 1, ""],
-    internal_solid_infill_line_width: ["Szerokość linii – pełne wypełnienie", C.q, 1, ""],
-    seam_position: ["Pozycja szwu", C.q, 2, "Wpływa na widoczność szwu (aligned/back/nearest/random)."],
-    seam_gap: ["Przerwa szwu", C.q, 1, "Zbyt duża = dziura na szwie, zbyt mała = guzek."],
-    seam_slope_type: ["Szew skośny (scarf)", C.q, 1, ""],
-    wall_generator: ["Generator ścian", C.q, 2, "Arachne lepiej radzi sobie z cienkimi elementami, Classic bywa równiejszy na prostych ścianach."],
-    wall_sequence: ["Kolejność ścian", C.q, 2, "Zewnętrzna najpierw = lepsza dokładność wymiarowa, gorsze nawisy."],
-    wall_infill_order: ["Kolejność ścian / wypełnienia", C.q, 2, ""],
-    precise_outer_wall: ["Precyzyjna ściana zewnętrzna", C.q, 1, ""],
-    detect_overhang_wall: ["Wykrywanie nawisów ścian", C.q, 2, ""],
-    enable_overhang_speed: ["Zwalnianie na nawisach", C.q, 3, "Wyłączone = nawisy często się zawijają i opadają."],
-    overhang_1_4_speed: ["Prędkość nawisu 10–25%", C.v, 2, ""],
-    overhang_2_4_speed: ["Prędkość nawisu 25–50%", C.v, 2, ""],
-    overhang_3_4_speed: ["Prędkość nawisu 50–75%", C.v, 2, ""],
-    overhang_4_4_speed: ["Prędkość nawisu 75–100%", C.v, 2, ""],
-    bridge_flow: ["Przepływ mostów", C.q, 2, "Za wysoki = mosty opadają, za niski = się rwą."],
-    thick_bridges: ["Grube mosty", C.q, 2, ""],
-    bridge_speed: ["Prędkość mostów", C.v, 2, "Zbyt szybkie mosty opadają."],
-    internal_bridge_speed: ["Prędkość mostów wewnętrznych", C.v, 1, ""],
-    bridge_angle: ["Kąt mostu", C.q, 1, ""],
-    ironing_type: ["Prasowanie", C.q, 2, "Gładsza góra, dłuższy wydruk."],
-    ironing_flow: ["Przepływ prasowania", C.q, 1, ""],
-    ironing_spacing: ["Odstęp prasowania", C.q, 1, ""],
-    ironing_speed: ["Prędkość prasowania", C.q, 1, ""],
-    top_surface_pattern: ["Wzór górnej powierzchni", C.q, 1, ""],
-    bottom_surface_pattern: ["Wzór dolnej powierzchni", C.q, 1, ""],
-    only_one_wall_top: ["Tylko jedna ściana na górze", C.q, 1, ""],
-    only_one_wall_first_layer: ["Tylko jedna ściana na 1. warstwie", C.q, 1, ""],
-    resolution: ["Rozdzielczość", C.q, 1, ""],
-    enable_arc_fitting: ["Dopasowanie łuków (G2/G3)", C.q, 1, ""],
-    xy_hole_compensation: ["Kompensacja otworów XY", C.q, 2, "Wpływa na pasowanie otworów."],
-    xy_contour_compensation: ["Kompensacja konturu XY", C.q, 2, "Wpływa na wymiary zewnętrzne."],
-    elefant_foot_compensation: ["Kompensacja stopy słonia", C.adh, 2, ""],
-    fuzzy_skin: ["Fuzzy skin", C.q, 1, ""],
-    reduce_crossing_wall: ["Unikaj przejazdów przez ściany", C.ret, 1, "Mniej śladów/stringów na powierzchni."],
-    max_travel_detour_distance: ["Maks. objazd przejazdu", C.ret, 1, ""],
-    slicing_mode: ["Tryb cięcia", C.q, 1, ""],
-    small_perimeter_speed: ["Prędkość małych obwodów", C.v, 2, ""],
-    small_perimeter_threshold: ["Próg małych obwodów", C.v, 1, ""],
+    // --- Quality
+    layer_height: ["q", 3, "Wysokość warstwy", "Layer height", "Wyższa = szybciej, ale widoczne schodki na łukach i gorsze nawisy.", "Higher = faster, but visible stair-stepping on curves and worse overhangs."],
+    line_width: ["q", 2, "Szerokość linii (domyślna)", "Line width (default)", "Szersze linie = mocniej, ale mniej detali.", "Wider lines = stronger, but less detail."],
+    outer_wall_line_width: ["q", 2, "Szerokość linii – ściana zewnętrzna", "Line width – outer wall", "Wpływa na wygląd powierzchni i wymiary.", "Affects surface look and dimensions."],
+    inner_wall_line_width: ["q", 1, "Szerokość linii – ściany wewnętrzne", "Line width – inner walls", "", ""],
+    top_surface_line_width: ["q", 1, "Szerokość linii – górna powierzchnia", "Line width – top surface", "", ""],
+    sparse_infill_line_width: ["q", 1, "Szerokość linii – wypełnienie", "Line width – sparse infill", "", ""],
+    internal_solid_infill_line_width: ["q", 1, "Szerokość linii – pełne wypełnienie", "Line width – internal solid infill", "", ""],
+    seam_position: ["q", 2, "Pozycja szwu", "Seam position", "Wpływa na widoczność szwu (aligned/back/nearest/random).", "Affects how visible the seam is (aligned/back/nearest/random)."],
+    seam_gap: ["q", 1, "Przerwa szwu", "Seam gap", "Zbyt duża = dziura na szwie, zbyt mała = guzek.", "Too large = gap at the seam, too small = a blob."],
+    seam_slope_type: ["q", 1, "Szew skośny (scarf)", "Scarf seam", "", ""],
+    wall_generator: ["q", 2, "Generator ścian", "Wall generator", "Arachne lepiej radzi sobie z cienkimi elementami, Classic bywa równiejszy na prostych ścianach.", "Arachne handles thin features better; Classic is often cleaner on straight walls."],
+    wall_sequence: ["q", 2, "Kolejność ścian", "Wall order", "Zewnętrzna najpierw = lepsza dokładność wymiarowa, gorsze nawisy.", "Outer wall first = better dimensional accuracy, worse overhangs."],
+    wall_infill_order: ["q", 2, "Kolejność ścian / wypełnienia", "Wall / infill order", "", ""],
+    precise_outer_wall: ["q", 1, "Precyzyjna ściana zewnętrzna", "Precise outer wall", "", ""],
+    detect_overhang_wall: ["q", 2, "Wykrywanie nawisów ścian", "Detect overhang walls", "", ""],
+    enable_overhang_speed: ["q", 3, "Zwalnianie na nawisach", "Slow down on overhangs", "Wyłączone = nawisy często się zawijają i opadają.", "Off = overhangs often curl up and droop."],
+    overhang_1_4_speed: ["v", 2, "Prędkość nawisu 10–25%", "Overhang speed 10–25%", "", ""],
+    overhang_2_4_speed: ["v", 2, "Prędkość nawisu 25–50%", "Overhang speed 25–50%", "", ""],
+    overhang_3_4_speed: ["v", 2, "Prędkość nawisu 50–75%", "Overhang speed 50–75%", "", ""],
+    overhang_4_4_speed: ["v", 2, "Prędkość nawisu 75–100%", "Overhang speed 75–100%", "", ""],
+    bridge_flow: ["q", 2, "Przepływ mostów", "Bridge flow", "Za wysoki = mosty opadają, za niski = się rwą.", "Too high = bridges sag, too low = they break."],
+    thick_bridges: ["q", 2, "Grube mosty", "Thick bridges", "", ""],
+    bridge_speed: ["v", 2, "Prędkość mostów", "Bridge speed", "Zbyt szybkie mosty opadają.", "Bridges printed too fast sag."],
+    internal_bridge_speed: ["v", 1, "Prędkość mostów wewnętrznych", "Internal bridge speed", "", ""],
+    bridge_angle: ["q", 1, "Kąt mostu", "Bridge angle", "", ""],
+    ironing_type: ["q", 2, "Prasowanie", "Ironing", "Gładsza góra, dłuższy wydruk.", "Smoother top, longer print."],
+    ironing_flow: ["q", 1, "Przepływ prasowania", "Ironing flow", "", ""],
+    ironing_spacing: ["q", 1, "Odstęp prasowania", "Ironing spacing", "", ""],
+    ironing_speed: ["q", 1, "Prędkość prasowania", "Ironing speed", "", ""],
+    top_surface_pattern: ["q", 1, "Wzór górnej powierzchni", "Top surface pattern", "", ""],
+    bottom_surface_pattern: ["q", 1, "Wzór dolnej powierzchni", "Bottom surface pattern", "", ""],
+    only_one_wall_top: ["q", 1, "Tylko jedna ściana na górze", "Only one wall on top", "", ""],
+    only_one_wall_first_layer: ["q", 1, "Tylko jedna ściana na 1. warstwie", "Only one wall on first layer", "", ""],
+    resolution: ["q", 1, "Rozdzielczość", "Resolution", "", ""],
+    enable_arc_fitting: ["q", 1, "Dopasowanie łuków (G2/G3)", "Arc fitting (G2/G3)", "", ""],
+    xy_hole_compensation: ["q", 2, "Kompensacja otworów XY", "XY hole compensation", "Wpływa na pasowanie otworów.", "Affects how holes fit."],
+    xy_contour_compensation: ["q", 2, "Kompensacja konturu XY", "XY contour compensation", "Wpływa na wymiary zewnętrzne.", "Affects outer dimensions."],
+    elefant_foot_compensation: ["adh", 2, "Kompensacja stopy słonia", "Elephant foot compensation", "", ""],
+    fuzzy_skin: ["q", 1, "Fuzzy skin", "Fuzzy skin", "", ""],
+    reduce_crossing_wall: ["ret", 1, "Unikaj przejazdów przez ściany", "Avoid crossing walls", "Mniej śladów/stringów na powierzchni.", "Fewer marks/strings on the surface."],
+    max_travel_detour_distance: ["ret", 1, "Maks. objazd przejazdu", "Max travel detour", "", ""],
+    slicing_mode: ["q", 1, "Tryb cięcia", "Slicing mode", "", ""],
+    small_perimeter_speed: ["v", 2, "Prędkość małych obwodów", "Small perimeter speed", "", ""],
+    small_perimeter_threshold: ["v", 1, "Próg małych obwodów", "Small perimeter threshold", "", ""],
 
-    // --- Wytrzymałość
-    wall_loops: ["Liczba ścian", C.s, 3, "Więcej ścian = sztywniej i lepsza górna powierzchnia, ale dłużej."],
-    top_shell_layers: ["Warstwy górne", C.s, 3, "Za mało = pillowing / dziury w górnej powierzchni."],
-    top_shell_thickness: ["Grubość górnej powłoki", C.s, 2, ""],
-    bottom_shell_layers: ["Warstwy dolne", C.s, 2, ""],
-    bottom_shell_thickness: ["Grubość dolnej powłoki", C.s, 1, ""],
-    sparse_infill_density: ["Gęstość wypełnienia", C.s, 3, "Niska gęstość może dać zapadanie się górnych warstw."],
-    sparse_infill_pattern: ["Wzór wypełnienia", C.s, 2, "Grid/cubic mogą powodować kolizje dyszy przy szybkim druku; gyroid jest spokojniejszy."],
-    internal_solid_infill_pattern: ["Wzór pełnego wypełnienia", C.s, 1, ""],
-    infill_wall_overlap: ["Nakładanie wypełnienia na ściany", C.s, 1, ""],
-    infill_direction: ["Kierunek wypełnienia", C.s, 1, ""],
-    infill_combination: ["Łączenie warstw wypełnienia", C.s, 1, ""],
-    minimum_sparse_infill_area: ["Min. obszar wypełnienia rzadkiego", C.s, 1, ""],
-    ensure_vertical_shell_thickness: ["Zapewnij grubość pionowej powłoki", C.s, 1, ""],
-    detect_thin_wall: ["Wykrywanie cienkich ścian", C.s, 1, ""],
+    // --- Strength
+    wall_loops: ["s", 3, "Liczba ścian", "Wall loops", "Więcej ścian = sztywniej i lepsza górna powierzchnia, ale dłużej.", "More walls = stiffer and a better top surface, but slower."],
+    top_shell_layers: ["s", 3, "Warstwy górne", "Top shell layers", "Za mało = pillowing / dziury w górnej powierzchni.", "Too few = pillowing / holes in the top surface."],
+    top_shell_thickness: ["s", 2, "Grubość górnej powłoki", "Top shell thickness", "", ""],
+    bottom_shell_layers: ["s", 2, "Warstwy dolne", "Bottom shell layers", "", ""],
+    bottom_shell_thickness: ["s", 1, "Grubość dolnej powłoki", "Bottom shell thickness", "", ""],
+    sparse_infill_density: ["s", 3, "Gęstość wypełnienia", "Sparse infill density", "Niska gęstość może dać zapadanie się górnych warstw.", "Low density can make top layers sag."],
+    sparse_infill_pattern: ["s", 2, "Wzór wypełnienia", "Sparse infill pattern", "Grid/cubic mogą powodować kolizje dyszy przy szybkim druku; gyroid jest spokojniejszy.", "Grid/cubic can cause nozzle collisions at high speed; gyroid is gentler."],
+    internal_solid_infill_pattern: ["s", 1, "Wzór pełnego wypełnienia", "Internal solid infill pattern", "", ""],
+    infill_wall_overlap: ["s", 1, "Nakładanie wypełnienia na ściany", "Infill/wall overlap", "", ""],
+    infill_direction: ["s", 1, "Kierunek wypełnienia", "Infill direction", "", ""],
+    infill_combination: ["s", 1, "Łączenie warstw wypełnienia", "Infill combination", "", ""],
+    minimum_sparse_infill_area: ["s", 1, "Min. obszar wypełnienia rzadkiego", "Minimum sparse infill area", "", ""],
+    ensure_vertical_shell_thickness: ["s", 1, "Zapewnij grubość pionowej powłoki", "Ensure vertical shell thickness", "", ""],
+    detect_thin_wall: ["s", 1, "Wykrywanie cienkich ścian", "Detect thin walls", "", ""],
 
-    // --- Prędkość
-    outer_wall_speed: ["Prędkość ściany zewnętrznej", C.v, 3, "Wyższa = gorsza powierzchnia, ringing, gorsze nawisy."],
-    inner_wall_speed: ["Prędkość ścian wewnętrznych", C.v, 2, ""],
-    sparse_infill_speed: ["Prędkość wypełnienia", C.v, 2, "Bardzo szybkie wypełnienie może przekraczać maks. przepływ filamentu."],
-    internal_solid_infill_speed: ["Prędkość pełnego wypełnienia", C.v, 2, ""],
-    top_surface_speed: ["Prędkość górnej powierzchni", C.v, 2, ""],
-    gap_infill_speed: ["Prędkość wypełniania szczelin", C.v, 1, ""],
-    initial_layer_speed: ["Prędkość 1. warstwy", C.adh, 3, "Za szybka 1. warstwa = słaba przyczepność, odklejanie."],
-    initial_layer_infill_speed: ["Prędkość wypełnienia 1. warstwy", C.adh, 2, ""],
-    travel_speed: ["Prędkość przejazdów", C.v, 1, ""],
-    support_speed: ["Prędkość podpór", C.v, 1, ""],
-    support_interface_speed: ["Prędkość interfejsu podpór", C.v, 1, ""],
+    // --- Speed
+    outer_wall_speed: ["v", 3, "Prędkość ściany zewnętrznej", "Outer wall speed", "Wyższa = gorsza powierzchnia, ringing, gorsze nawisy.", "Higher = worse surface, ringing, worse overhangs."],
+    inner_wall_speed: ["v", 2, "Prędkość ścian wewnętrznych", "Inner wall speed", "", ""],
+    sparse_infill_speed: ["v", 2, "Prędkość wypełnienia", "Sparse infill speed", "Bardzo szybkie wypełnienie może przekraczać maks. przepływ filamentu.", "Very fast infill can exceed the filament's max flow."],
+    internal_solid_infill_speed: ["v", 2, "Prędkość pełnego wypełnienia", "Internal solid infill speed", "", ""],
+    top_surface_speed: ["v", 2, "Prędkość górnej powierzchni", "Top surface speed", "", ""],
+    gap_infill_speed: ["v", 1, "Prędkość wypełniania szczelin", "Gap infill speed", "", ""],
+    initial_layer_speed: ["adh", 3, "Prędkość 1. warstwy", "First layer speed", "Za szybka 1. warstwa = słaba przyczepność, odklejanie.", "First layer too fast = poor adhesion, parts coming loose."],
+    initial_layer_infill_speed: ["adh", 2, "Prędkość wypełnienia 1. warstwy", "First layer infill speed", "", ""],
+    travel_speed: ["v", 1, "Prędkość przejazdów", "Travel speed", "", ""],
+    support_speed: ["v", 1, "Prędkość podpór", "Support speed", "", ""],
+    support_interface_speed: ["v", 1, "Prędkość interfejsu podpór", "Support interface speed", "", ""],
 
-    // --- Przyspieszenia
-    default_acceleration: ["Przyspieszenie domyślne", C.a, 2, "Wysokie = ringing/ghosting, przesunięcia warstw na wysokich modelach."],
-    outer_wall_acceleration: ["Przyspieszenie ściany zewnętrznej", C.a, 3, "Wysokie = ringing na powierzchni."],
-    inner_wall_acceleration: ["Przyspieszenie ścian wewnętrznych", C.a, 1, ""],
-    top_surface_acceleration: ["Przyspieszenie górnej powierzchni", C.a, 1, ""],
-    sparse_infill_acceleration: ["Przyspieszenie wypełnienia", C.a, 1, ""],
-    initial_layer_acceleration: ["Przyspieszenie 1. warstwy", C.adh, 2, ""],
-    travel_acceleration: ["Przyspieszenie przejazdów", C.a, 1, "Wysokie przy wysokich, wąskich modelach może je przewracać."],
-    default_jerk: ["Jerk domyślny", C.a, 1, ""],
-    outer_wall_jerk: ["Jerk ściany zewnętrznej", C.a, 1, ""],
-    accel_to_decel_enable: ["Accel-to-decel", C.a, 1, ""],
+    // --- Acceleration
+    default_acceleration: ["a", 2, "Przyspieszenie domyślne", "Default acceleration", "Wysokie = ringing/ghosting, przesunięcia warstw na wysokich modelach.", "High = ringing/ghosting, layer shifts on tall models."],
+    outer_wall_acceleration: ["a", 3, "Przyspieszenie ściany zewnętrznej", "Outer wall acceleration", "Wysokie = ringing na powierzchni.", "High = ringing on the surface."],
+    inner_wall_acceleration: ["a", 1, "Przyspieszenie ścian wewnętrznych", "Inner wall acceleration", "", ""],
+    top_surface_acceleration: ["a", 1, "Przyspieszenie górnej powierzchni", "Top surface acceleration", "", ""],
+    sparse_infill_acceleration: ["a", 1, "Przyspieszenie wypełnienia", "Sparse infill acceleration", "", ""],
+    initial_layer_acceleration: ["adh", 2, "Przyspieszenie 1. warstwy", "First layer acceleration", "", ""],
+    travel_acceleration: ["a", 1, "Przyspieszenie przejazdów", "Travel acceleration", "Wysokie przy wysokich, wąskich modelach może je przewracać.", "High values can knock over tall, narrow models."],
+    default_jerk: ["a", 1, "Jerk domyślny", "Default jerk", "", ""],
+    outer_wall_jerk: ["a", 1, "Jerk ściany zewnętrznej", "Outer wall jerk", "", ""],
+    accel_to_decel_enable: ["a", 1, "Accel-to-decel", "Accel-to-decel", "", ""],
 
-    // --- Podpory
-    enable_support: ["Podpory włączone", C.sup, 3, "Brak podpór przy nawisach > ~45° to częsta przyczyna porażki."],
-    support_type: ["Typ podpór", C.sup, 2, "normal / tree, auto / manual."],
-    support_style: ["Styl podpór", C.sup, 1, ""],
-    support_threshold_angle: ["Kąt progowy podpór", C.sup, 3, "Wyższy kąt = podpory także pod łagodniejszymi nawisami."],
-    support_top_z_distance: ["Odstęp Z podpory od góry", C.sup, 3, "Mały = lepsza powierzchnia pod podporą, ale trudno oderwać; duży = opadający spód."],
-    support_bottom_z_distance: ["Odstęp Z podpory od dołu", C.sup, 1, ""],
-    support_object_xy_distance: ["Odstęp XY podpory od modelu", C.sup, 2, ""],
-    support_on_build_plate_only: ["Podpory tylko od stołu", C.sup, 2, ""],
-    support_interface_top_layers: ["Warstwy interfejsu (góra)", C.sup, 2, ""],
-    support_interface_bottom_layers: ["Warstwy interfejsu (dół)", C.sup, 1, ""],
-    support_interface_spacing: ["Odstęp linii interfejsu", C.sup, 2, ""],
-    support_interface_pattern: ["Wzór interfejsu", C.sup, 1, ""],
-    support_base_pattern: ["Wzór podpory", C.sup, 1, ""],
-    support_base_pattern_spacing: ["Odstęp linii podpory", C.sup, 1, ""],
-    support_filament: ["Filament podpór", C.sup, 1, ""],
-    support_interface_filament: ["Filament interfejsu podpór", C.sup, 2, ""],
-    support_critical_regions_only: ["Podpory tylko krytyczne", C.sup, 2, ""],
-    support_remove_small_overhang: ["Pomiń małe nawisy", C.sup, 1, ""],
-    tree_support_branch_angle: ["Kąt gałęzi (tree)", C.sup, 1, ""],
-    tree_support_branch_diameter: ["Średnica gałęzi (tree)", C.sup, 1, ""],
-    tree_support_wall_count: ["Ściany gałęzi (tree)", C.sup, 1, ""],
-    raft_layers: ["Warstwy raftu", C.sup, 2, ""],
+    // --- Supports
+    enable_support: ["sup", 3, "Podpory włączone", "Supports enabled", "Brak podpór przy nawisach > ~45° to częsta przyczyna porażki.", "No supports under overhangs steeper than ~45° is a common cause of failure."],
+    support_type: ["sup", 2, "Typ podpór", "Support type", "normal / tree, auto / manual.", "normal / tree, auto / manual."],
+    support_style: ["sup", 1, "Styl podpór", "Support style", "", ""],
+    support_threshold_angle: ["sup", 3, "Kąt progowy podpór", "Support threshold angle", "Wyższy kąt = podpory także pod łagodniejszymi nawisami.", "Higher angle = supports also under gentler overhangs."],
+    support_top_z_distance: ["sup", 3, "Odstęp Z podpory od góry", "Support top Z distance", "Mały = lepsza powierzchnia pod podporą, ale trudno oderwać; duży = opadający spód.", "Small = better surface above supports but hard to remove; large = drooping underside."],
+    support_bottom_z_distance: ["sup", 1, "Odstęp Z podpory od dołu", "Support bottom Z distance", "", ""],
+    support_object_xy_distance: ["sup", 2, "Odstęp XY podpory od modelu", "Support/object XY distance", "", ""],
+    support_on_build_plate_only: ["sup", 2, "Podpory tylko od stołu", "Supports on build plate only", "", ""],
+    support_interface_top_layers: ["sup", 2, "Warstwy interfejsu (góra)", "Top interface layers", "", ""],
+    support_interface_bottom_layers: ["sup", 1, "Warstwy interfejsu (dół)", "Bottom interface layers", "", ""],
+    support_interface_spacing: ["sup", 2, "Odstęp linii interfejsu", "Interface line spacing", "", ""],
+    support_interface_pattern: ["sup", 1, "Wzór interfejsu", "Interface pattern", "", ""],
+    support_base_pattern: ["sup", 1, "Wzór podpory", "Support base pattern", "", ""],
+    support_base_pattern_spacing: ["sup", 1, "Odstęp linii podpory", "Support base line spacing", "", ""],
+    support_filament: ["sup", 1, "Filament podpór", "Support filament", "", ""],
+    support_interface_filament: ["sup", 2, "Filament interfejsu podpór", "Support interface filament", "", ""],
+    support_critical_regions_only: ["sup", 2, "Podpory tylko krytyczne", "Critical regions only", "", ""],
+    support_remove_small_overhang: ["sup", 1, "Pomiń małe nawisy", "Ignore small overhangs", "", ""],
+    tree_support_branch_angle: ["sup", 1, "Kąt gałęzi (tree)", "Tree branch angle", "", ""],
+    tree_support_branch_diameter: ["sup", 1, "Średnica gałęzi (tree)", "Tree branch diameter", "", ""],
+    tree_support_wall_count: ["sup", 1, "Ściany gałęzi (tree)", "Tree support walls", "", ""],
+    raft_layers: ["sup", 2, "Warstwy raftu", "Raft layers", "", ""],
 
-    // --- Przyczepność
-    initial_layer_print_height: ["Wysokość 1. warstwy", C.adh, 3, "Zbyt cienka 1. warstwa jest bardzo czuła na nierówność stołu."],
-    initial_layer_line_width: ["Szerokość linii 1. warstwy", C.adh, 2, "Szersza = lepsza przyczepność."],
-    brim_type: ["Typ brimu", C.adh, 3, "Brak brimu przy małej powierzchni styku / ABS/ASA = odklejanie i warping."],
-    brim_width: ["Szerokość brimu", C.adh, 2, ""],
-    brim_object_gap: ["Odstęp brimu od modelu", C.adh, 2, ""],
-    skirt_loops: ["Pętle skirtu", C.adh, 1, ""],
-    skirt_distance: ["Odstęp skirtu", C.adh, 1, ""],
-    bed_temp_effective: ["Temp. stołu – faktyczna (wg typu płyty)", C.adh, 3, "Wyliczona z typu płyty. Za niska = odklejanie, za wysoka (PLA) = stopa słonia/zmiękczenie."],
-    bed_temp_initial_layer_effective: ["Temp. stołu 1. warstwa – faktyczna", C.adh, 3, ""],
-    curr_bed_type: ["Typ płyty", C.adh, 3, "Inna płyta = inna temperatura stołu i przyczepność."],
-    first_layer_print_sequence: ["Kolejność filamentów 1. warstwy", C.adh, 1, ""],
+    // --- Adhesion
+    initial_layer_print_height: ["adh", 3, "Wysokość 1. warstwy", "First layer height", "Zbyt cienka 1. warstwa jest bardzo czuła na nierówność stołu.", "A very thin first layer is very sensitive to an uneven bed."],
+    initial_layer_line_width: ["adh", 2, "Szerokość linii 1. warstwy", "First layer line width", "Szersza = lepsza przyczepność.", "Wider = better adhesion."],
+    brim_type: ["adh", 3, "Typ brimu", "Brim type", "Brak brimu przy małej powierzchni styku / ABS/ASA = odklejanie i warping.", "No brim with a small contact area or ABS/ASA = lifting and warping."],
+    brim_width: ["adh", 2, "Szerokość brimu", "Brim width", "", ""],
+    brim_object_gap: ["adh", 2, "Odstęp brimu od modelu", "Brim/object gap", "", ""],
+    skirt_loops: ["adh", 1, "Pętle skirtu", "Skirt loops", "", ""],
+    skirt_distance: ["adh", 1, "Odstęp skirtu", "Skirt distance", "", ""],
+    bed_temp_effective: ["adh", 3, "Temp. stołu – faktyczna (wg typu płyty)", "Bed temperature – effective (for plate type)", "Wyliczona z typu płyty. Za niska = odklejanie, za wysoka (PLA) = stopa słonia/zmiękczenie.", "Derived from the plate type. Too low = lifting, too high (PLA) = elephant foot / softening."],
+    bed_temp_initial_layer_effective: ["adh", 3, "Temp. stołu 1. warstwa – faktyczna", "Bed temperature first layer – effective", "", ""],
+    curr_bed_type: ["adh", 3, "Typ płyty", "Plate type", "Inna płyta = inna temperatura stołu i przyczepność.", "Different plate = different bed temperature and adhesion."],
+    first_layer_print_sequence: ["adh", 1, "Kolejność filamentów 1. warstwy", "First layer filament sequence", "", ""],
 
     // --- Filament
-    filament_type: ["Typ filamentu", C.fil, 3, ""],
-    filament_settings_id: ["Profil filamentu", C.fil, 2, ""],
-    filament_vendor: ["Producent filamentu", C.fil, 1, ""],
-    nozzle_temperature: ["Temperatura dyszy", C.fil, 3, "Za niska = słaba adhezja warstw, za wysoka = stringi i opadające nawisy."],
-    nozzle_temperature_initial_layer: ["Temperatura dyszy 1. warstwy", C.fil, 2, ""],
-    hot_plate_temp: ["Temp. stołu (Smooth/High Temp PEI)", C.adh, 3, "Wpływa na przyczepność i warping."],
-    hot_plate_temp_initial_layer: ["Temp. stołu 1. warstwa (Smooth PEI)", C.adh, 3, ""],
-    textured_plate_temp: ["Temp. stołu (Textured PEI)", C.adh, 3, ""],
-    textured_plate_temp_initial_layer: ["Temp. stołu 1. warstwa (Textured PEI)", C.adh, 3, ""],
-    cool_plate_temp: ["Temp. stołu (Cool Plate)", C.adh, 2, ""],
-    cool_plate_temp_initial_layer: ["Temp. stołu 1. warstwa (Cool Plate)", C.adh, 2, ""],
-    eng_plate_temp: ["Temp. stołu (Engineering)", C.adh, 2, ""],
-    eng_plate_temp_initial_layer: ["Temp. stołu 1. warstwa (Engineering)", C.adh, 2, ""],
-    filament_flow_ratio: ["Współczynnik przepływu", C.fil, 3, "Za niski = dziury/słabe ścianki, za wysoki = nadmiar, bąble, zgrubienia."],
-    filament_max_volumetric_speed: ["Maks. przepływ objętościowy", C.fil, 3, "Za wysoki dla danego filamentu = niedoekstruzja przy szybkich ruchach."],
-    pressure_advance: ["Pressure advance (K)", C.fil, 2, "Wpływa na narożniki i początek/koniec linii."],
-    enable_pressure_advance: ["Własne pressure advance", C.fil, 1, ""],
-    filament_retraction_length: ["Retrakcja (filament)", C.ret, 2, ""],
-    filament_retraction_speed: ["Prędkość retrakcji (filament)", C.ret, 1, ""],
-    filament_density: ["Gęstość filamentu", C.fil, 0, ""],
-    filament_cost: ["Cena filamentu", C.fil, 0, ""],
-    filament_diameter: ["Średnica filamentu", C.fil, 2, ""],
-    filament_shrink: ["Skurcz filamentu", C.fil, 1, ""],
-    chamber_temperatures: ["Temperatura komory", C.fil, 2, ""],
+    filament_type: ["fil", 3, "Typ filamentu", "Filament type", "", ""],
+    filament_settings_id: ["fil", 2, "Profil filamentu", "Filament profile", "", ""],
+    filament_vendor: ["fil", 1, "Producent filamentu", "Filament vendor", "", ""],
+    nozzle_temperature: ["fil", 3, "Temperatura dyszy", "Nozzle temperature", "Za niska = słaba adhezja warstw, za wysoka = stringi i opadające nawisy.", "Too low = weak layer bonding, too high = stringing and drooping overhangs."],
+    nozzle_temperature_initial_layer: ["fil", 2, "Temperatura dyszy 1. warstwy", "Nozzle temperature – first layer", "", ""],
+    hot_plate_temp: ["adh", 1, "Temp. stołu (Smooth/High Temp PEI)", "Bed temp (Smooth/High Temp PEI)", "Wpływa na przyczepność i warping.", "Affects adhesion and warping."],
+    hot_plate_temp_initial_layer: ["adh", 1, "Temp. stołu 1. warstwa (Smooth PEI)", "Bed temp first layer (Smooth PEI)", "", ""],
+    textured_plate_temp: ["adh", 1, "Temp. stołu (Textured PEI)", "Bed temp (Textured PEI)", "", ""],
+    textured_plate_temp_initial_layer: ["adh", 1, "Temp. stołu 1. warstwa (Textured PEI)", "Bed temp first layer (Textured PEI)", "", ""],
+    cool_plate_temp: ["adh", 1, "Temp. stołu (Cool Plate)", "Bed temp (Cool Plate)", "", ""],
+    cool_plate_temp_initial_layer: ["adh", 1, "Temp. stołu 1. warstwa (Cool Plate)", "Bed temp first layer (Cool Plate)", "", ""],
+    eng_plate_temp: ["adh", 1, "Temp. stołu (Engineering)", "Bed temp (Engineering)", "", ""],
+    eng_plate_temp_initial_layer: ["adh", 1, "Temp. stołu 1. warstwa (Engineering)", "Bed temp first layer (Engineering)", "", ""],
+    filament_flow_ratio: ["fil", 3, "Współczynnik przepływu", "Flow ratio", "Za niski = dziury/słabe ścianki, za wysoki = nadmiar, bąble, zgrubienia.", "Too low = gaps/weak walls, too high = over-extrusion, blobs, bulges."],
+    filament_max_volumetric_speed: ["fil", 3, "Maks. przepływ objętościowy", "Max volumetric speed", "Za wysoki dla danego filamentu = niedoekstruzja przy szybkich ruchach.", "Too high for the filament = under-extrusion on fast moves."],
+    pressure_advance: ["fil", 2, "Pressure advance (K)", "Pressure advance (K)", "Wpływa na narożniki i początek/koniec linii.", "Affects corners and line starts/ends."],
+    enable_pressure_advance: ["fil", 1, "Własne pressure advance", "Custom pressure advance", "", ""],
+    filament_retraction_length: ["ret", 2, "Retrakcja (filament)", "Retraction length (filament)", "", ""],
+    filament_retraction_speed: ["ret", 1, "Prędkość retrakcji (filament)", "Retraction speed (filament)", "", ""],
+    filament_density: ["fil", 0, "Gęstość filamentu", "Filament density", "", ""],
+    filament_cost: ["fil", 0, "Cena filamentu", "Filament cost", "", ""],
+    filament_diameter: ["fil", 2, "Średnica filamentu", "Filament diameter", "", ""],
+    filament_shrink: ["fil", 1, "Skurcz filamentu", "Filament shrinkage", "", ""],
+    chamber_temperatures: ["fil", 2, "Temperatura komory", "Chamber temperature", "", ""],
 
-    // --- Chłodzenie
-    fan_min_speed: ["Wentylator – min.", C.cool, 2, ""],
-    fan_max_speed: ["Wentylator – maks.", C.cool, 2, ""],
-    close_fan_the_first_x_layers: ["Bez wentylatora przez N pierwszych warstw", C.cool, 2, ""],
-    full_fan_speed_layer: ["Pełny wentylator od warstwy", C.cool, 1, ""],
-    overhang_fan_speed: ["Wentylator na nawisach", C.cool, 2, "Mniej chłodzenia = gorsze nawisy i mosty."],
-    overhang_fan_threshold: ["Próg nawisu dla wentylatora", C.cool, 1, ""],
-    enable_overhang_bridge_fan: ["Wentylator na nawisach/mostach", C.cool, 2, ""],
-    slow_down_for_layer_cooling: ["Zwalnianie dla chłodzenia warstwy", C.cool, 3, "Wyłączone = małe warstwy (czubki) się topią i deformują."],
-    slow_down_layer_time: ["Min. czas warstwy", C.cool, 3, "Krótszy czas = małe modele/czubki nie zdążą ostygnąć."],
-    slow_down_min_speed: ["Min. prędkość przy zwalnianiu", C.cool, 1, ""],
-    fan_cooling_layer_time: ["Czas warstwy dla pełnego chłodzenia", C.cool, 1, ""],
-    additional_cooling_fan_speed: ["Wentylator pomocniczy (aux)", C.cool, 2, "Dla PETG/ABS zbyt mocny = słaba adhezja warstw i warping."],
-    reduce_fan_stop_start_freq: ["Ogranicz włączanie/wyłączanie wentylatora", C.cool, 1, ""],
-    during_print_exhaust_fan_speed: ["Wentylator wyciągowy podczas druku", C.cool, 1, ""],
+    // --- Cooling
+    fan_min_speed: ["cool", 2, "Wentylator – min.", "Fan – min speed", "", ""],
+    fan_max_speed: ["cool", 2, "Wentylator – maks.", "Fan – max speed", "", ""],
+    close_fan_the_first_x_layers: ["cool", 2, "Bez wentylatora przez N pierwszych warstw", "No cooling for the first N layers", "", ""],
+    full_fan_speed_layer: ["cool", 1, "Pełny wentylator od warstwy", "Full fan speed at layer", "", ""],
+    overhang_fan_speed: ["cool", 2, "Wentylator na nawisach", "Overhang fan speed", "Mniej chłodzenia = gorsze nawisy i mosty.", "Less cooling = worse overhangs and bridges."],
+    overhang_fan_threshold: ["cool", 1, "Próg nawisu dla wentylatora", "Overhang fan threshold", "", ""],
+    enable_overhang_bridge_fan: ["cool", 2, "Wentylator na nawisach/mostach", "Overhang/bridge fan", "", ""],
+    slow_down_for_layer_cooling: ["cool", 3, "Zwalnianie dla chłodzenia warstwy", "Slow down for layer cooling", "Wyłączone = małe warstwy (czubki) się topią i deformują.", "Off = small layers (tips) melt and deform."],
+    slow_down_layer_time: ["cool", 3, "Min. czas warstwy", "Minimum layer time", "Krótszy czas = małe modele/czubki nie zdążą ostygnąć.", "Shorter = small models/tips don't have time to cool."],
+    slow_down_min_speed: ["cool", 1, "Min. prędkość przy zwalnianiu", "Minimum print speed when slowing down", "", ""],
+    fan_cooling_layer_time: ["cool", 1, "Czas warstwy dla pełnego chłodzenia", "Layer time for full cooling", "", ""],
+    additional_cooling_fan_speed: ["cool", 2, "Wentylator pomocniczy (aux)", "Auxiliary fan speed", "Dla PETG/ABS zbyt mocny = słaba adhezja warstw i warping.", "Too strong for PETG/ABS = weak layer bonding and warping."],
+    reduce_fan_stop_start_freq: ["cool", 1, "Ogranicz włączanie/wyłączanie wentylatora", "Reduce fan stop/start frequency", "", ""],
+    during_print_exhaust_fan_speed: ["cool", 1, "Wentylator wyciągowy podczas druku", "Exhaust fan during print", "", ""],
 
-    // --- Retrakcja / przejazdy
-    retraction_length: ["Długość retrakcji", C.ret, 2, "Za krótka = stringi, za długa = zatkania/niedoekstruzja po przejeździe."],
-    retraction_speed: ["Prędkość retrakcji", C.ret, 1, ""],
-    deretraction_speed: ["Prędkość deretrakcji", C.ret, 1, ""],
-    retraction_minimum_travel: ["Min. przejazd dla retrakcji", C.ret, 1, ""],
-    retract_when_changing_layer: ["Retrakcja przy zmianie warstwy", C.ret, 1, ""],
-    z_hop: ["Z-hop", C.ret, 2, "Chroni przed zahaczaniem dyszą o model (np. przy zawijających się nawisach)."],
-    z_hop_types: ["Rodzaj Z-hop", C.ret, 1, ""],
-    wipe: ["Wipe", C.ret, 1, ""],
-    wipe_distance: ["Dystans wipe", C.ret, 1, ""],
+    // --- Retraction / travel
+    retraction_length: ["ret", 2, "Długość retrakcji", "Retraction length", "Za krótka = stringi, za długa = zatkania/niedoekstruzja po przejeździe.", "Too short = stringing, too long = clogs/under-extrusion after travel."],
+    retraction_speed: ["ret", 1, "Prędkość retrakcji", "Retraction speed", "", ""],
+    deretraction_speed: ["ret", 1, "Prędkość deretrakcji", "Deretraction speed", "", ""],
+    retraction_minimum_travel: ["ret", 1, "Min. przejazd dla retrakcji", "Minimum travel for retraction", "", ""],
+    retract_when_changing_layer: ["ret", 1, "Retrakcja przy zmianie warstwy", "Retract on layer change", "", ""],
+    z_hop: ["ret", 2, "Z-hop", "Z hop", "Chroni przed zahaczaniem dyszą o model (np. przy zawijających się nawisach).", "Keeps the nozzle from hitting the model (e.g. curled overhangs)."],
+    z_hop_types: ["ret", 1, "Rodzaj Z-hop", "Z hop type", "", ""],
+    wipe: ["ret", 1, "Wipe", "Wipe", "", ""],
+    wipe_distance: ["ret", 1, "Dystans wipe", "Wipe distance", "", ""],
 
-    // --- Drukarka
-    printer_model: ["Model drukarki", C.pr, 2, ""],
-    printer_settings_id: ["Profil drukarki", C.pr, 2, ""],
-    nozzle_diameter: ["Średnica dyszy", C.pr, 3, ""],
-    nozzle_type: ["Typ dyszy", C.pr, 1, ""],
-    print_settings_id: ["Profil procesu", C.oth, 2, ""],
+    // --- Printer
+    printer_model: ["pr", 2, "Model drukarki", "Printer model", "", ""],
+    printer_settings_id: ["pr", 2, "Profil drukarki", "Printer profile", "", ""],
+    nozzle_diameter: ["pr", 3, "Średnica dyszy", "Nozzle diameter", "", ""],
+    nozzle_type: ["pr", 1, "Typ dyszy", "Nozzle type", "", ""],
+    print_settings_id: ["oth", 2, "Profil procesu", "Process profile", "", ""],
 
-    // --- Inne
-    print_sequence: ["Kolejność druku (warstwami / obiektami)", C.oth, 2, ""],
-    spiral_mode: ["Tryb wazy (spiral)", C.oth, 3, ""],
-    enable_prime_tower: ["Wieża czyszcząca", C.oth, 1, ""],
-    prime_tower_width: ["Szerokość wieży czyszczącej", C.oth, 1, ""],
-    timelapse_type: ["Timelapse", C.oth, 1, ""],
-    extruder: ["Slot filamentu (extruder)", C.fil, 2, ""],
-    wall_filament: ["Filament ścian", C.fil, 1, ""],
-    sparse_infill_filament: ["Filament wypełnienia", C.fil, 1, ""],
-    solid_infill_filament: ["Filament pełnego wypełnienia", C.fil, 1, ""],
+    // --- Other
+    print_sequence: ["oth", 2, "Kolejność druku (warstwami / obiektami)", "Print sequence (by layer / by object)", "", ""],
+    spiral_mode: ["oth", 3, "Tryb wazy (spiral)", "Spiral vase mode", "", ""],
+    enable_prime_tower: ["oth", 1, "Wieża czyszcząca", "Prime tower", "", ""],
+    prime_tower_width: ["oth", 1, "Szerokość wieży czyszczącej", "Prime tower width", "", ""],
+    timelapse_type: ["oth", 1, "Timelapse", "Timelapse", "", ""],
+    extruder: ["fil", 2, "Slot filamentu (extruder)", "Filament slot (extruder)", "", ""],
+    wall_filament: ["fil", 1, "Filament ścian", "Wall filament", "", ""],
+    sparse_infill_filament: ["fil", 1, "Filament wypełnienia", "Sparse infill filament", "", ""],
+    solid_infill_filament: ["fil", 1, "Filament pełnego wypełnienia", "Solid infill filament", "", ""],
   };
 
-  // Klucze specyficzne dla filamentu — w pliku są tablicą (jedna wartość na slot AMS).
+  // Category order = display order.
+  const CATEGORIES = ["q", "s", "v", "a", "sup", "adh", "fil", "cool", "ret", "pr", "oth", "meta"];
+
+  // Per-filament keys — stored as arrays in the file (one value per AMS slot).
   const FILAMENT_KEY = /^(filament_|nozzle_temperature|(hot|cool|eng|textured|textured_cool|supertack)_plate_temp|fan_(min|max)_speed|fan_cooling_layer_time|slow_down|close_fan|full_fan|overhang_fan|reduce_fan|additional_cooling|enable_overhang_bridge_fan|temperature_vitrification|pressure_advance$|enable_pressure_advance|chamber_temperatures|activate_air_filtration|during_print_exhaust|complete_print_exhaust|required_nozzle_HRC|default_filament_colour|compatible_prints|compatible_printers_condition|temperature$|first_layer_temperature|bed_temperature|first_layer_bed_temperature|min_fan_speed|max_fan_speed|bridge_fan_speed|disable_fan_first_layers|extrusion_multiplier|cooling$)/;
 
   const RULES = [
-    [/gcode|_template$|^post_process|^notes$|^inherits|^version$|^from$|^name$|^upward_compatible|^compatible_|^different_settings|^print_compatible|^thumbnails|^host_type|^print_host|^printhost|^bbl_|^machine_start|^machine_end|^setting_id|^filament_ids|^filament_colour|^default_filament_colour|^extruder_colour|^bed_custom|^bed_exclude|^printable_area|^printable_height|^head_wrap|^scan_|^wipe_tower_x|^wipe_tower_y|^wipe_tower_rotation|^is_infill_first|^filament_notes|^process_notes|^printer_notes|^flush_volumes|^flush_multiplier|^filament_cost|^filament_density|^filament_settings_id|^filament_vendor$/i, C.meta, 0],
-    [/support|raft/, C.sup, 1],
-    [/brim|skirt|initial_layer|first_layer|bed_type|plate_temp|elefant/, C.adh, 1],
-    [/accel|jerk/, C.a, 1],
-    [/speed/, C.v, 1],
-    [/fan|cooling|slow_down/, C.cool, 1],
-    [/retract|wipe|z_hop|travel/, C.ret, 1],
-    [/^filament_|nozzle_temp|pressure_advance/, C.fil, 1],
-    [/infill|shell|wall_loops/, C.s, 1],
-    [/^machine_|^printer_|^nozzle|^extruder|^bed_|^gcode_flavor|^auxiliary/, C.pr, 1],
-    [/ironing|seam|line_width|wall|bridge|overhang|resolution|compensation|layer_height|fuzzy/, C.q, 1],
+    [/gcode|_template$|^post_process|^notes$|^inherits|^version$|^from$|^name$|^upward_compatible|^compatible_|^different_settings|^print_compatible|^thumbnails|^host_type|^print_host|^printhost|^bbl_|^machine_start|^machine_end|^setting_id|^filament_ids|^filament_colour|^default_filament_colour|^extruder_colour|^bed_custom|^bed_exclude|^printable_area|^printable_height|^head_wrap|^scan_|^wipe_tower_x|^wipe_tower_y|^wipe_tower_rotation|^is_infill_first|^filament_notes|^process_notes|^printer_notes|^flush_volumes|^flush_multiplier|^filament_cost|^filament_density|^filament_settings_id|^filament_vendor$/i, "meta", 0],
+    [/support|raft/, "sup", 1],
+    [/brim|skirt|initial_layer|first_layer|bed_type|plate_temp|elefant/, "adh", 1],
+    [/accel|jerk/, "a", 1],
+    [/speed/, "v", 1],
+    [/fan|cooling|slow_down/, "cool", 1],
+    [/retract|wipe|z_hop|travel/, "ret", 1],
+    [/^filament_|nozzle_temp|pressure_advance/, "fil", 1],
+    [/infill|shell|wall_loops/, "s", 1],
+    [/^machine_|^printer_|^nozzle|^extruder|^bed_|^gcode_flavor|^auxiliary/, "pr", 1],
+    [/ironing|seam|line_width|wall|bridge|overhang|resolution|compensation|layer_height|fuzzy/, "q", 1],
   ];
 
   const humanize = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const cache = new Map();
 
-  function info(key) {
+  /** @returns {{key, label, cat, weight, hint, known}} in the given language ("pl" | "en"). */
+  function info(key, lang = "pl") {
+    const ck = lang + "|" + key;
+    if (cache.has(ck)) return cache.get(ck);
     const m = M[key];
-    if (m) return { key, label: m[0], cat: m[1], weight: m[2], hint: m[3], known: true };
-    for (const [re, cat, w] of RULES) if (re.test(key)) return { key, label: humanize(key), cat, weight: w, hint: "", known: false };
-    return { key, label: humanize(key), cat: C.oth, weight: 1, hint: "", known: false };
+    const en = lang !== "pl";
+    let r;
+    if (m) r = { key, cat: m[0], weight: m[1], label: en ? m[3] : m[2], hint: en ? m[5] : m[4], known: true };
+    else {
+      r = { key, cat: "oth", weight: 1, label: humanize(key), hint: "", known: false };
+      for (const [re, cat, w] of RULES) if (re.test(key)) { r.cat = cat; r.weight = w; break; }
+    }
+    cache.set(ck, r);
+    return r;
   }
 
-  return { info, isFilamentKey: (k) => FILAMENT_KEY.test(k), CATEGORIES: Object.values(C) };
+  /** Importance rating 0–100 for a difference: setting weight × size of the change. */
+  // Settings where a few percent already matter (temperatures, flow) use a finer scale.
+  const SENSITIVE = /temp|flow_ratio|pressure_advance|nozzle_diameter|layer_height|line_width|z_distance/;
+  const WEIGHT_FACTOR = [0, 0.3, 0.6, 1];
+  /** Importance rating 0–100 of a difference: setting weight × size of the change (saturating curve).
+   *  Weight 3 can reach 100 ("high" ≥ 67), weight 2 tops out at 60, weight 1 at 30. */
+  function rating(key, weight, delta, missing) {
+    if (!weight) return 0;
+    let mag; // 0..1
+    if (missing) mag = 0.5;
+    else if (!delta) mag = 0.7; // categorical change (no_brim → auto_brim, PLA → PETG)
+    else if (delta.pct == null || !isFinite(delta.pct)) mag = 0.8; // change from 0
+    else mag = 1 - Math.exp(-Math.abs(delta.pct) / (SENSITIVE.test(key) ? 10 : 40));
+    return Math.round(WEIGHT_FACTOR[weight] * (0.3 + 0.7 * mag) * 100);
+  }
+
+  return { info, rating, isFilamentKey: (k) => FILAMENT_KEY.test(k), CATEGORIES };
 })();

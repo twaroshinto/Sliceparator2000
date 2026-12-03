@@ -2,7 +2,7 @@
 """Tworzy dwa przykładowe projekty 3MF w strukturze Bambu Studio (do testów Slicer Diff).
 
 Użycie: python3 tools/make_sample_3mf.py KATALOG_WYJŚCIOWY
-Pliki zawierają tylko metadane ustawień (bez prawdziwej geometrii) — slicer ich nie otworzy.
+Zawierają ustawienia i prostą geometrię (kostka + modyfikator), ale nie są pełnymi projektami dla slicera.
 """
 import json
 import struct
@@ -32,6 +32,42 @@ BASE = {
     "nozzle_temperature": ["220", "245"], "slow_down_layer_time": ["8", "6"],
     "different_settings_to_system": ["outer_wall_speed", "", "", ""],
 }
+
+def box_mesh(x0, y0, z0, x1, y1, z1, oid):
+    v = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
+    # vertex index = x + 2*y + 4*z (0/1 each); outward CCW triangles
+    f = [(0, 2, 3), (0, 3, 1), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4),
+         (2, 6, 7), (2, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7), (1, 7, 5)]
+    vs = "".join(f'<vertex x="{a}" y="{b}" z="{c}"/>' for a, b, c in v)
+    ts = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in f)
+    return f'<object id="{oid}" type="model"><mesh><vertices>{vs}</vertices><triangles>{ts}</triangles></mesh></object>'
+
+
+SUB_MODEL = ('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>'
+             + box_mesh(-10, -10, -10, 10, 10, 10, 1) + box_mesh(-12, -12, 4, 12, 12, 12, 2)
+             + "</resources></model>")
+
+ROOT_MODEL = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+  xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+ <resources>
+  <object id="2" type="model">
+   <components>
+    <component p:path="/3D/Objects/object_1.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+    <component p:path="/3D/Objects/object_1.model" objectid="2" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+   </components>
+  </object>
+ </resources>
+ <build>
+  <item objectid="2" transform="1 0 0 0 1 0 0 0 1 128 128 10" printable="1"/>
+ </build>
+</model>
+"""
+
+RELS = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+        '</Relationships>')
 
 MODEL = """<?xml version="1.0" encoding="UTF-8"?>
 <config>
@@ -71,7 +107,9 @@ def write(path, settings, ext, obj_ov, bed, t, warn, color):
     ov = "\n    ".join(f'<metadata key="{k}" value="{v}"/>' for k, v in obj_ov.items())
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types/>')
-        z.writestr("3D/3dmodel.model", '<?xml version="1.0"?><model unit="millimeter"/>')
+        z.writestr("_rels/.rels", RELS)
+        z.writestr("3D/3dmodel.model", ROOT_MODEL)
+        z.writestr("3D/Objects/object_1.model", SUB_MODEL)
         z.writestr("Metadata/project_settings.config", json.dumps(settings, indent=4))
         z.writestr("Metadata/model_settings.config", MODEL.format(ext=ext, obj_ov=ov, bed=bed))
         z.writestr("Metadata/slice_info.config", SLICE.format(t=t, warn=warn))
