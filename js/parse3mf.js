@@ -80,7 +80,7 @@ const Parse3MF = (() => {
   }
 
   /** Core: builds a project from already-extracted texts (also used by the demo). */
-  function build({ fileName, global, modelSettings, sliceInfo, layerRanges, variableLayers, thumbs, slicer, geometry, source }) {
+  function build({ fileName, global, modelSettings, sliceInfo, layerRanges, variableLayers, thumbs, slicer, geometry, source, buildOrder }) {
     const id = ++projectSeq;
     const nFil = filamentCount(global);
     const userModified = new Set();
@@ -153,10 +153,13 @@ const Parse3MF = (() => {
         }));
       }
     }
-    const varLayerIdx = new Set();
+    // object_id=N|z;h;z;h… — keep the range of layer heights for each object
+    const varLayers = new Map();
     for (const line of (variableLayers || "").split(/\r?\n/)) {
-      const m = /^object_id=(\d+)\|/.exec(line);
-      if (m) varLayerIdx.add(m[1]);
+      const m = /^object_id=(\d+)\|(.*)$/.exec(line);
+      if (!m) continue;
+      const h = m[2].split(";").filter((x, i) => i % 2 && x !== "").map(Number).filter((x) => x > 0);
+      varLayers.set(m[1], h.length ? { min: Math.min(...h), max: Math.max(...h) } : null);
     }
 
     const plateOf = (oid) => p.plates.find((pl) => pl.objectIds.includes(oid));
@@ -180,8 +183,12 @@ const Parse3MF = (() => {
       o.filIdx = fi;
       let eff = apply(baseEff(fi), pl?.ov || {}, "p");
       eff = apply(eff, o.ov, "o");
-      const notes = [...(rangesByIndex[o.index] || [])];
-      if (varLayerIdx.has(String(o.index))) notes.push({ k: "varlayer" });
+      // Height ranges and layer profiles are numbered in the slicer's object order = order of <build> items
+      // in 3D/3dmodel.model, which can differ from the order in model_settings.config.
+      const bi = buildOrder?.indexOf(o.id) ?? -1;
+      const ix = String(bi >= 0 ? bi + 1 : o.index);
+      const notes = [...(rangesByIndex[ix] || [])];
+      if (varLayers.has(ix)) { notes.push({ k: "varlayer" }); o.vlh = varLayers.get(ix); }
       p.items.push({
         uid: uid(`o${o.id}`), kind: "object", objId: o.id, label: o.name, plateId: pl?.id ?? null, filIdx: fi,
         effective: addDerived(eff), notes,
@@ -409,8 +416,14 @@ const Parse3MF = (() => {
       const m = /^Metadata\/plate_(\d+)\.png$/i.exec(n);
       if (m) thumbs[m[1]] = URL.createObjectURL(new Blob([await zip.read(n)], { type: "image/png" }));
     }
+    // Object order of the <build> section (the build block sits at the end of the root model)
+    let buildOrder = null;
+    const rels = (await text("_rels/.rels")) || "";
+    const root = await text((/Target="\/?([^"]+\.model)"/i.exec(rels)?.[1]) || "3D/3dmodel.model");
+    const b = root ? /<build\b[^>]*>([\s\S]*?)<\/build>/.exec(root.slice(root.lastIndexOf("<build"))) : null;
+    if (b) buildOrder = [...new Set([...b[1].matchAll(/<item\b[^>]*?\bobjectid="([^"]+)"/g)].map((m) => m[1]))];
     return build({
-      fileName: file.name, global, modelSettings, slicer, thumbs,
+      fileName: file.name, global, modelSettings, slicer, thumbs, buildOrder,
       sliceInfo: await text("Metadata/slice_info.config"),
       layerRanges: (await text("Metadata/layer_config_ranges.xml")) || (await text("Metadata/Prusa_Slicer_layer_config_ranges.xml")),
       variableLayers: (await text("Metadata/layer_heights_profile.txt")) || (await text("Metadata/Slic3r_PE_layer_heights_profile.txt")),
