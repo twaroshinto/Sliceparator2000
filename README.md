@@ -1,4 +1,4 @@
-# Slicer Diff — porównanie ustawień slicera z plików 3MF
+# Sliceparator2000 (Slicer Diff) — porównanie ustawień slicera z plików 3MF
 
 Statyczna strona (HTML + JS, bez serwera, bez zależności): wrzucasz projekty `.3mf` z Bambu Studio /
 OrcaSlicer, wybierasz dwa elementy i widzisz, czym różnią się ich **efektywne** ustawienia.
@@ -6,7 +6,7 @@ Pliki są czytane wyłącznie w przeglądarce, nic nie jest nigdzie wysyłane.
 
 ## Uruchomienie
 
-Online: po włączeniu GitHub Pages strona jest pod `https://<użytkownik>.github.io/slicer-diff/`
+Online: po włączeniu GitHub Pages strona jest pod https://twaroshinto.github.io/Sliceparator2000/
 (wdraża ją automatycznie `.github/workflows/pages.yml` przy każdym pushu na `main`).
 
 Lokalnie: otwórz `index.html` w przeglądarce (działa nawet z dysku, `file://`). Albo:
